@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#91dfac">
+  <title>ControlRoom</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icona-vetro-192.png">
+  <link rel="stylesheet" href="./controlroom.css?v=7">
+  <link rel="icon" href="./favicon-vetro-32.png" type="image/png" sizes="32x32">
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div class="brand">
+        <img class="controlroom-logo" src="./icona-vetro-192.png" alt="" width="50" height="50">
+        <div><h1 id="controlroom-name">ControlRoom</h1><p id="today-label"></p></div>
+      </div>
+      <nav aria-label="App dell’ecosistema">
+        <a href="../ToDoApp/" class="button"><svg class="ecosystem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2m-6 8 2 2 4-4"/></svg><span data-app-label="todo">ToDo</span></a>
+        <a href="../AppProblemSolving/" class="button"><svg class="ecosystem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 3v17h17M8 16v-4m5 4V8m5 8V5"/></svg><span data-app-label="cases">Problem Solving</span></a>
+        <button type="button" id="customize-controlroom"><svg class="ecosystem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h8m4 0h4M4 17h4m4 0h8M12 4v6M8 14v6"/></svg>Personalizza</button>
+      </nav>
+    </header>
+
+    <section class="account" aria-label="Accesso Firebase">
+      <p id="account-status" role="status">Connessione a Firebase in corso…</p>
+      <form id="login" hidden>
+        <label>Email <input name="email" type="email" autocomplete="username" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary">Accedi</button>
+      </form>
+      <button id="logout" type="button" hidden>Esci</button>
+      <button id="retry-connection" type="button" hidden>Riprova</button>
+    </section>
+
+    <div id="dashboard" class="dashboard" hidden>
+      <section class="panel" aria-labelledby="tasks-title">
+        <div class="panel-heading"><h2 id="tasks-title">Attività <span data-app-label="todo">ToDo</span></h2><span id="tasks-count" class="count"></span></div>
+        <p id="tasks-message" class="list-message"></p>
+        <ul id="tasks-list"></ul>
+        <a class="source" href="../ToDoApp/">Apri <span data-app-label="todo">ToDo</span></a>
+      </section>
+      <section class="panel" aria-labelledby="cases-title">
+        <div class="panel-heading"><h2 id="cases-title">Fascicoli aperti</h2><span id="cases-count" class="count"></span></div>
+        <p id="cases-message" class="list-message"></p>
+        <ul id="cases-list"></ul>
+        <a class="source" href="../AppProblemSolving/">Apri <span data-app-label="cases">Problem Solving</span></a>
+      </section>
+      <section class="panel due-panel" aria-labelledby="due-title">
+        <div class="panel-heading"><h2 id="due-title">Scadenze e promemoria</h2><span id="due-count" class="count"></span></div>
+        <p id="due-message" class="list-message"></p>
+        <ul id="due-list"></ul>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="appearance-dialog" aria-labelledby="appearance-heading">
+    <form id="appearance-form" class="appearance-form">
+      <h2 id="appearance-heading">Personalizza ControlRoom</h2>
+      <label>Nome del centro <input name="name" maxlength="36" required></label>
+      <label>Nome del collegamento ToDo <input name="todo" maxlength="30" required></label>
+      <label>Nome del collegamento Problem Solving <input name="cases" maxlength="30" required></label>
+      <label>Colore <input name="accent" type="color"></label>
+      <label>Trasparenza del vetro <input name="transparency" type="range" min="0" max="100" step="5"></label>
+      <label>Aspetto <select name="theme"><option value="system">Come il dispositivo</option><option value="light">Chiaro</option><option value="dark">Scuro</option></select></label>
+      <p id="appearance-message" role="status"></p>
+      <div class="appearance-actions">
+        <button class="primary" type="submit">Salva</button>
+        <button id="appearance-reset" type="button">Ripristina predefiniti</button>
+        <button id="appearance-close" type="button">Annulla</button>
+      </div>
+    </form>
+  </dialog>
+  <svg class="glass-filter" width="0" height="0" aria-hidden="true" focusable="false">
+    <filter id="controlroom-refraction" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feImage x="0" y="0" preserveAspectRatio="none" result="edgeNorm"/>
+      <feDisplacementMap in="SourceGraphic" in2="edgeNorm" scale="22" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
+
+
+  <script>
+    (() => {
+      const status = document.getElementById("account-status");
+      const retry = document.getElementById("retry-connection");
+      if (location.protocol === "file:") {
+        status.textContent = "Per accedere a Firebase, ";
+        const link = document.createElement("a");
+        link.href = "https://centrodicontrollo.github.io/AppProblemSolving/controlroom/";
+        link.textContent = "apri ControlRoom online";
+        status.append(link, ".");
+        return;
+      }
+
+      let ready = false;
+      const showFailure = message => {
+        if (ready) return;
+        status.textContent = message;
+        retry.hidden = false;
+      };
+      retry.addEventListener("click", () => location.reload());
+      const timer = setTimeout(() => {
+        showFailure("Firebase sta impiegando troppo tempo. Controlla la connessione oppure premi Riprova.");
+      }, 10000);
+
+      window.addEventListener("controlroom-ready", () => {
+        ready = true;
+        clearTimeout(timer);
+        retry.hidden = true;
+      });
+      window.addEventListener("controlroom-unavailable", () => {
+        clearTimeout(timer);
+        showFailure("Firebase non è raggiungibile. Controlla la connessione e premi Riprova.");
+      });
+      import("./controlroom.js?v=6").catch(() => {
+        clearTimeout(timer);
+        showFailure("ControlRoom non si è caricata correttamente. Premi Riprova.");
+      });
+    })();
+  </script>
+</body>
+</html>
