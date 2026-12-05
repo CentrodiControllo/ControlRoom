@@ -7,7 +7,7 @@
   <title>ControlRoom</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./icona-vetro-192.png">
-  <link rel="stylesheet" href="./controlroom.css?v=11">
+  <link rel="stylesheet" href="./controlroom.css?v=12">
   <link rel="icon" href="./favicon-vetro-32.png" type="image/png" sizes="32x32">
 </head>
 <body>
@@ -17,6 +17,7 @@
         <img class="controlroom-logo" src="./icona-vetro-192.png" alt="" width="50" height="50">
         <div><h1 id="controlroom-name">ControlRoom</h1><p id="today-label"></p></div>
       </div>
+      <div class="masthead-controls">
       <nav aria-label="App dell’ecosistema">
         <a href="../ToDoApp/" class="button"><svg class="ecosystem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2m-6 8 2 2 4-4"/></svg><span data-app-label="todo">ToDo</span></a>
         <a href="../AppProblemSolving/" class="button"><svg class="ecosystem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 3v17h17M8 16v-4m5 4V8m5 8V5"/></svg><span data-app-label="cases">Problem Solving</span></a>
@@ -33,6 +34,7 @@
       <button id="logout" type="button" hidden>Esci</button>
       <button id="retry-connection" type="button" hidden>Riprova</button>
     </section>
+      </div>
     </header>
 
     <div id="dashboard" class="dashboard" hidden>

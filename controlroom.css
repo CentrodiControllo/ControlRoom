@@ -128,3 +128,9 @@ dialog::backdrop{background:#102a2480}
 .task-board strong{font-size:.91rem;line-height:1.28}
 @media(max-width:850px){.dashboard{grid-template-columns:1fr}}
 @media(max-width:560px){.task-board{grid-template-columns:1fr}.masthead nav{margin-left:0}}
+
+.masthead-controls{margin-inline-start:auto;display:grid;gap:6px;min-width:0}
+.masthead-controls nav{margin-left:0}
+.masthead-controls .account{justify-content:flex-start;gap:6px 10px}
+.masthead-controls .account>p{margin:0}
+@media(max-width:560px){.masthead-controls{margin-inline-start:0;width:100%}}
