@@ -7,7 +7,7 @@
   <title>ControlRoom</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./icona-vetro-192.png">
-  <link rel="stylesheet" href="./controlroom.css?v=7">
+  <link rel="stylesheet" href="./controlroom.css?v=10">
   <link rel="icon" href="./favicon-vetro-32.png" type="image/png" sizes="32x32">
 </head>
 <body>
@@ -36,6 +36,26 @@
     </section>
 
     <div id="dashboard" class="dashboard" hidden>
+      <section class="panel due-panel" aria-labelledby="due-title">
+        <h2 id="due-title">Da seguire oggi</h2>
+        <div class="due-grid">
+          <section class="due-column overdue" aria-labelledby="due-overdue-title">
+            <div class="panel-heading"><h3 id="due-overdue-title">Scaduti</h3><span id="due-overdue-count" class="count"></span></div>
+            <p id="due-overdue-message" class="list-message"></p>
+            <ul id="due-overdue-list" tabindex="0" aria-labelledby="due-overdue-title"></ul>
+          </section>
+          <section class="due-column today" aria-labelledby="due-today-title">
+            <div class="panel-heading"><h3 id="due-today-title">Oggi</h3><span id="due-today-count" class="count"></span></div>
+            <p id="due-today-message" class="list-message"></p>
+            <ul id="due-today-list" tabindex="0" aria-labelledby="due-today-title"></ul>
+          </section>
+          <section class="due-column week" aria-labelledby="due-week-title">
+            <div class="panel-heading"><h3 id="due-week-title">Prossimi 7 giorni</h3><span id="due-week-count" class="count"></span></div>
+            <p id="due-week-message" class="list-message"></p>
+            <ul id="due-week-list" tabindex="0" aria-labelledby="due-week-title"></ul>
+          </section>
+        </div>
+      </section>
       <section class="panel" aria-labelledby="tasks-title">
         <div class="panel-heading"><h2 id="tasks-title">Attività <span data-app-label="todo">ToDo</span></h2><span id="tasks-count" class="count"></span></div>
         <p id="tasks-message" class="list-message"></p>
@@ -47,11 +67,6 @@
         <p id="cases-message" class="list-message"></p>
         <ul id="cases-list"></ul>
         <a class="source" href="../AppProblemSolving/">Apri <span data-app-label="cases">Problem Solving</span></a>
-      </section>
-      <section class="panel due-panel" aria-labelledby="due-title">
-        <div class="panel-heading"><h2 id="due-title">Scadenze e promemoria</h2><span id="due-count" class="count"></span></div>
-        <p id="due-message" class="list-message"></p>
-        <ul id="due-list"></ul>
       </section>
     </div>
   </main>
@@ -88,7 +103,7 @@
       if (location.protocol === "file:") {
         status.textContent = "Per accedere a Firebase, ";
         const link = document.createElement("a");
-        link.href = "https://centrodicontrollo.github.io/AppProblemSolving/controlroom/";
+        link.href = "https://centrodicontrollo.github.io/ControlRoom/";
         link.textContent = "apri ControlRoom online";
         status.append(link, ".");
         return;
@@ -114,7 +129,7 @@
         clearTimeout(timer);
         showFailure("Firebase non è raggiungibile. Controlla la connessione e premi Riprova.");
       });
-      import("./controlroom.js?v=6").catch(() => {
+      import("./controlroom.js?v=9").catch(() => {
         clearTimeout(timer);
         showFailure("ControlRoom non si è caricata correttamente. Premi Riprova.");
       });

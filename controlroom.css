@@ -101,3 +101,17 @@ dialog::backdrop{background:#102a2480}
 }
 .overview-card .date { display:block;margin-top:3px; }
 .overview-card .meta { margin-top:2px; }
+
+.dashboard{grid-template-columns:repeat(2,minmax(0,1fr))}
+.due-panel{grid-column:1/-1}
+.due-panel>h2{font-size:1.28rem;margin-bottom:10px}
+.due-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.due-column{min-width:0;padding:10px;border:1px solid var(--line);border-radius:15px;background:color-mix(in srgb,var(--panel) 46%,transparent)}
+.due-column h3{margin:0;font-size:.95rem}
+.due-column h3::before{content:"";display:inline-block;width:.58em;height:.58em;margin-right:.45em;border-radius:50%;background:var(--due-color)}
+.due-column.overdue{--due-color:#ba3d46}
+.due-column.today{--due-color:#b77616}
+.due-column.week{--due-color:#397eb7}
+@media(max-width:700px){.dashboard,.due-grid{grid-template-columns:1fr}}
+
+.due-column ul{max-block-size:13rem;overflow-y:auto;scrollbar-gutter:stable}

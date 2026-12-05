@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 const statusNames = {todo:"Da fare", doing:"In corso", test:"In test", done:"Fatto"};
 const sourceNames = {todo:"ToDo", cases:"Problem Solving", links:"azioni collegate"};
+const appUrls = {todo:"https://centrodicontrollo.github.io/ToDoApp/",cases:"https://centrodicontrollo.github.io/AppProblemSolving/"};
 const statuses = ["doing","test","todo"];
 function isoDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -62,7 +63,7 @@ function overview(todo, cases, links) {
   for (const alarm of array(todo?.alerts)) {
     if (isoDate(alarm.nextDate) && text(alarm.title).trim()) {
       const project = projects.get(alarm.projectId);
-      due.set("reminder:"+alarm.id,{title:alarm.title,date:alarm.nextDate,color:project?.color,
+      due.set("reminder:"+alarm.id,{app:"todo",title:alarm.title,date:alarm.nextDate,color:project?.color||"#7864cf",
         label:project?.name||sourceNames.todo,
         details:["Promemoria",text(alarm.time)].filter(Boolean).join(" · ")});
     }
@@ -71,7 +72,7 @@ function overview(todo, cases, links) {
     if (item.status === "Chiuso") continue;
     for (const action of array(item.actions)) {
       if (!action.done && isoDate(action.date) && text(action.title).trim()) {
-        due.set("ps_action_"+item.id+"_"+action.id,{title:action.title,date:action.date,
+        due.set("ps_action_"+item.id+"_"+action.id,{app:"cases",color:"#279b9e",title:action.title,date:action.date,
           label:sourceNames.cases,details:text(item.title)});
       }
     }
@@ -81,7 +82,7 @@ function overview(todo, cases, links) {
     if (action.archived) continue;
     due.delete(id);
     if (action.status !== "done" && isoDate(action.date) && text(action.title).trim()) {
-      due.set(id,{title:action.title,date:action.date,
+      due.set(id,{app:"cases",color:"#279b9e",title:action.title,date:action.date,
         label:"Azione collegata",details:[text(action.caseTitle),statusNames[action.status]||"Da fare"].filter(Boolean).join(" · ")});
     }
   }
@@ -98,7 +99,7 @@ function renderPanel(key, rows, dependencies, emptyText) {
   list.replaceChildren();
   const waiting = dependencies.some(name => sources[name] === "loading");
   const missing = dependencies.filter(name => sources[name] === "error");
-  const limited = rows.slice(0,8);
+  const limited = key.startsWith("due-") ? rows : rows.slice(0,8);
   $(key+"-count").textContent = dependencies.some(name=>sources[name]==="ready") ? String(rows.length) : "";
   $(key+"-message").textContent = [
     waiting ? "Caricamento in corso…" : "",
@@ -135,6 +136,13 @@ function renderPanel(key, rows, dependencies, emptyText) {
     meta.className = "meta";
     meta.textContent = entry.details;
     row.append(meta);
+    if (entry.app && !document.body.hasAttribute("data-preview")) {
+      const link = document.createElement("a");
+      link.className = "source";
+      link.href = appUrls[entry.app];
+      link.textContent = "Apri " + sourceNames[entry.app] + " ?";
+      row.append(link);
+    }
     list.append(row);
   }
 }
@@ -143,7 +151,14 @@ function renderDashboard() {
   const result = overview(data.todo,data.cases,data.links);
   renderPanel("tasks",result.tasks,["todo"],"Nessuna attività ToDo aperta.");
   renderPanel("cases",result.cases,["cases"],"Nessun fascicolo aperto.");
-  renderPanel("due",result.due,["links","cases","todo"],"Nessuna azione o promemoria con scadenza.");
+  const today = todayRome();
+  const end = new Date(today + "T12:00:00Z");
+  end.setUTCDate(end.getUTCDate() + 7);
+  const lastDay = end.toISOString().slice(0,10);
+  const dependencies = ["links","cases","todo"];
+  renderPanel("due-overdue",result.due.filter(entry => entry.date < today),dependencies,"Nessuna scadenza arretrata.");
+  renderPanel("due-today",result.due.filter(entry => entry.date === today),dependencies,"Nessuna scadenza oggi.");
+  renderPanel("due-week",result.due.filter(entry => entry.date > today && entry.date <= lastDay),dependencies,"Nessuna scadenza nei prossimi 7 giorni.");
 }
 
 function stopReading() {
@@ -337,6 +352,28 @@ function initGlass() {
 
 initAppearance();
 initGlass();
-startControlRoom().catch(() => {
+if (document.body.hasAttribute("data-preview")) {
+  const relativeDay = days => {
+    const date = new Date(todayRome() + "T12:00:00Z");
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0,10);
+  };
+  data.todo = {
+    projects:[{id:"site",name:"Sito I.O.",color:"#7864cf"},{id:"audit",name:"Audit System",color:"#a96118"}],
+    tasks:[{title:"Rivedere la lista dei controlli",status:"doing",projectId:"audit"}],
+    alerts:[{id:"a",title:"Verificare i collegamenti alle istruzioni",nextDate:relativeDay(-1),projectId:"site"},
+      {id:"c",title:"Verificare il registro delle verifiche",nextDate:relativeDay(-2),projectId:"audit"},
+      {id:"d",title:"Aggiornare le istruzioni della sede",nextDate:relativeDay(-1),projectId:"site"},
+      {id:"e",title:"Rivedere il piano di controllo",nextDate:relativeDay(-1),projectId:"audit"},
+      {id:"b",title:"Preparare i documenti per l?audit",nextDate:relativeDay(3),projectId:"audit"}]
+  };
+  data.cases = [{id:"p24",title:"Graffi sulle piastrine P24",status:"In analisi",code:"P24",
+    actions:[{id:"a",title:"Controllare i graffi dopo l?imballaggio",date:relativeDay(0)}]}];
+  data.links.set("ps_action_p24_a",{title:"Controllare i graffi dopo l?imballaggio",caseTitle:"Fascicolo P24",date:relativeDay(0),status:"todo"});
+  Object.keys(sources).forEach(name => { sources[name] = "ready"; });
+  $("account-status").textContent = "Anteprima con dati di esempio";
+  $("dashboard").hidden = false;
+  renderDashboard();
+} else startControlRoom().catch(() => {
   window.dispatchEvent(new Event("controlroom-unavailable"));
 });
