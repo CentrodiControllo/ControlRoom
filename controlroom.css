@@ -41,7 +41,7 @@ li strong{display:block;font-weight:650}
 .date{font-weight:650}
 .date.overdue{color:var(--danger)}
 .source{display:inline-block;margin-top:8px;font-size:.875rem;font-weight:650}
-@media(max-width:780px){.dashboard{grid-template-columns:1fr}}
+@media(max-width:540px){.dashboard{grid-template-columns:1fr}}
 @media(max-width:480px){.shell{width:calc(100% - 20px);padding-top:10px}.masthead,.account,.panel{padding:12px}form label{width:100%}}
 
 body{position:relative;isolation:isolate;background:light-dark(linear-gradient(126deg,color-mix(in srgb,var(--mint) 76%,#32b97b) 0%,color-mix(in srgb,var(--mint) 72%,#eefff3) 50%,color-mix(in srgb,var(--mint) 70%,#64c99f) 86%,#d8f8e7),linear-gradient(126deg,#23573e,#142820 60%,#27624b)) fixed}
