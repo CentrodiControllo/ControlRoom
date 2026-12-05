@@ -52,7 +52,7 @@ function overview(todo, cases, links) {
     .map(task => {
       const project = projects.get(task.projectId);
       return {title:task.title,label:project?.name||sourceNames.todo,color:project?.color,
-        details:statusNames[task.status]};
+        status:task.status};
     });
   const items = cases.filter(item => item.status !== "Chiuso")
     .sort((a,b) => (b.priority === "Alta")-(a.priority === "Alta") || text(b.date).localeCompare(text(a.date)))
@@ -99,7 +99,7 @@ function renderPanel(key, rows, dependencies, emptyText) {
   list.replaceChildren();
   const waiting = dependencies.some(name => sources[name] === "loading");
   const missing = dependencies.filter(name => sources[name] === "error");
-  const limited = key.startsWith("due-") ? rows : rows.slice(0,8);
+  const limited = (key.startsWith("due-") || key.startsWith("tasks-")) ? rows : rows.slice(0,8);
   $(key+"-count").textContent = dependencies.some(name=>sources[name]==="ready") ? String(rows.length) : "";
   $(key+"-message").textContent = [
     waiting ? "Caricamento in corso…" : "",
@@ -132,10 +132,12 @@ function renderPanel(key, rows, dependencies, emptyText) {
         : entry.date===today ? "Oggi" : visibleDate(entry.date);
       row.append(date);
     }
-    const meta = document.createElement("div");
-    meta.className = "meta";
-    meta.textContent = entry.details;
-    row.append(meta);
+    if (entry.details) {
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = entry.details;
+      row.append(meta);
+    }
     if (entry.app && !document.body.hasAttribute("data-preview")) {
       const link = document.createElement("a");
       link.className = "source";
@@ -149,7 +151,10 @@ function renderPanel(key, rows, dependencies, emptyText) {
 
 function renderDashboard() {
   const result = overview(data.todo,data.cases,data.links);
-  renderPanel("tasks",result.tasks,["todo"],"Nessuna attività ToDo aperta.");
+  $("tasks-count").textContent = sources.todo === "ready" ? String(result.tasks.length) : "";
+  for (const status of statuses) {
+    renderPanel("tasks-"+status,result.tasks.filter(task=>task.status===status),["todo"],"Nessuna attività.");
+  }
   renderPanel("cases",result.cases,["cases"],"Nessun fascicolo aperto.");
   const today = todayRome();
   const end = new Date(today + "T12:00:00Z");

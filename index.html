@@ -7,7 +7,7 @@
   <title>ControlRoom</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./icona-vetro-192.png">
-  <link rel="stylesheet" href="./controlroom.css?v=10">
+  <link rel="stylesheet" href="./controlroom.css?v=11">
   <link rel="icon" href="./favicon-vetro-32.png" type="image/png" sizes="32x32">
 </head>
 <body>
@@ -22,7 +22,6 @@
         <a href="../AppProblemSolving/" class="button"><svg class="ecosystem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 3v17h17M8 16v-4m5 4V8m5 8V5"/></svg><span data-app-label="cases">Problem Solving</span></a>
         <button type="button" id="customize-controlroom"><svg class="ecosystem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h8m4 0h4M4 17h4m4 0h8M12 4v6M8 14v6"/></svg>Personalizza</button>
       </nav>
-    </header>
 
     <section class="account" aria-label="Accesso Firebase">
       <p id="account-status" role="status">Connessione a Firebase in corso…</p>
@@ -34,6 +33,7 @@
       <button id="logout" type="button" hidden>Esci</button>
       <button id="retry-connection" type="button" hidden>Riprova</button>
     </section>
+    </header>
 
     <div id="dashboard" class="dashboard" hidden>
       <section class="panel due-panel" aria-labelledby="due-title">
@@ -59,7 +59,23 @@
       <section class="panel" aria-labelledby="tasks-title">
         <div class="panel-heading"><h2 id="tasks-title">Attività <span data-app-label="todo">ToDo</span></h2><span id="tasks-count" class="count"></span></div>
         <p id="tasks-message" class="list-message"></p>
-        <ul id="tasks-list"></ul>
+        <div class="task-board">
+          <section class="due-column" aria-labelledby="tasks-todo-title">
+            <div class="panel-heading"><h3 id="tasks-todo-title">Da fare</h3><span id="tasks-todo-count" class="count"></span></div>
+            <p id="tasks-todo-message" class="list-message"></p>
+            <ul id="tasks-todo-list" tabindex="0" aria-labelledby="tasks-todo-title"></ul>
+          </section>
+          <section class="due-column" aria-labelledby="tasks-doing-title">
+            <div class="panel-heading"><h3 id="tasks-doing-title">In corso</h3><span id="tasks-doing-count" class="count"></span></div>
+            <p id="tasks-doing-message" class="list-message"></p>
+            <ul id="tasks-doing-list" tabindex="0" aria-labelledby="tasks-doing-title"></ul>
+          </section>
+          <section class="due-column" aria-labelledby="tasks-test-title">
+            <div class="panel-heading"><h3 id="tasks-test-title">In test</h3><span id="tasks-test-count" class="count"></span></div>
+            <p id="tasks-test-message" class="list-message"></p>
+            <ul id="tasks-test-list" tabindex="0" aria-labelledby="tasks-test-title"></ul>
+          </section>
+        </div>
         <a class="source" href="../ToDoApp/">Apri <span data-app-label="todo">ToDo</span></a>
       </section>
       <section class="panel" aria-labelledby="cases-title">
@@ -129,7 +145,7 @@
         clearTimeout(timer);
         showFailure("Firebase non è raggiungibile. Controlla la connessione e premi Riprova.");
       });
-      import("./controlroom.js?v=9").catch(() => {
+      import("./controlroom.js?v=10").catch(() => {
         clearTimeout(timer);
         showFailure("ControlRoom non si è caricata correttamente. Premi Riprova.");
       });

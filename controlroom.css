@@ -115,3 +115,16 @@ dialog::backdrop{background:#102a2480}
 @media(max-width:700px){.dashboard,.due-grid{grid-template-columns:1fr}}
 
 .due-column ul{max-block-size:13rem;overflow-y:auto;scrollbar-gutter:stable}
+
+.masthead nav{margin-left:auto}
+.masthead .account{margin:0;padding:0;background:none;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;min-width:0}
+.masthead .account p{overflow-wrap:anywhere}
+.dashboard{margin-top:14px;grid-template-columns:minmax(0,3fr) minmax(0,1fr)}
+.task-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px}
+.task-board .due-column{padding:7px}
+.task-board h3::before{display:none}
+.task-board ul{max-block-size:15rem}
+.task-board .overview-card{padding:7px 8px}
+.task-board strong{font-size:.91rem;line-height:1.28}
+@media(max-width:850px){.dashboard{grid-template-columns:1fr}}
+@media(max-width:560px){.task-board{grid-template-columns:1fr}.masthead nav{margin-left:0}}
