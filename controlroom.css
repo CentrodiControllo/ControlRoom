@@ -136,36 +136,32 @@ dialog::backdrop{background:#102a2480}
   --tab-overlap: 12px;
   position: relative;
   isolation: isolate;
-  display: grid;
-  grid-template-columns: calc(var(--tab-width) - var(--tab-overlap)) minmax(0, 1fr);
   margin-top: 14px;
 }
 
 .due-panel {
-  grid-column: 2;
-  grid-row: 1;
+  position: relative;
   z-index: 1;
+  min-block-size: 270px;
 }
 
 .due-panel > h2 { font-size: 1.28rem; margin-bottom: 10px; }
 
 .app-tabs {
-  grid-column: 1;
-  grid-row: 1;
-  align-self: start;
+  position: absolute;
+  inset-block-start: 54px;
+  inset-inline-start: calc(var(--tab-overlap) - var(--tab-width));
   display: grid;
   gap: 7px;
   width: var(--tab-width);
-  margin-block: 54px 12px;
 }
 
 .due-layout:has(+ .dashboard[hidden]) .due-panel { display: none; }
 
 .due-layout:has(+ .dashboard[hidden]) .app-tabs {
-  grid-column: 1 / -1;
+  position: static;
   display: flex;
   width: auto;
-  margin-block: 0;
 }
 
 .app-tab--todo { --tab-color: #cbb8ef; --tab-ink: #2e194a; }
@@ -204,7 +200,7 @@ dialog::backdrop{background:#102a2480}
 .app-tabs .app-tab:focus-visible { transform: translateX(-8px); outline-offset: 1px; }
 .app-tabs .app-tab:active { transform: translateX(-10px); }
 
-@media (max-width: 1040px) {
+@media (max-width: 1459px) {
   .due-layout { --tab-width: 56px; }
   .app-tabs .app-tab { justify-content: center; padding-inline: 0 var(--tab-overlap); }
   .due-layout:has(+ .dashboard[hidden]) .app-tab { min-width: 44px; padding-inline: 0; }
@@ -219,9 +215,20 @@ dialog::backdrop{background:#102a2480}
   }
 }
 
+@media (max-width: 1239px) {
+  .due-layout:has(+ .dashboard:not([hidden])) .app-tabs {
+    z-index: 2;
+    inset-inline-start: -3px;
+    width: 44px;
+  }
+  .due-layout:has(+ .dashboard:not([hidden])) .app-tab { padding-inline: 0; }
+  .due-panel .due-grid { margin-inline-start: 36px; }
+}
+
 @media (max-width: 480px) {
-  .due-layout { margin-inline-start: 3px; }
-  .app-tabs { margin-block-start: 48px; }
+  .due-layout:has(+ .dashboard:not([hidden])) .app-tabs { inset-inline-start: 3px; }
+  .due-panel .due-grid { margin-inline-start: 46px; }
+  .app-tabs { inset-block-start: 48px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
