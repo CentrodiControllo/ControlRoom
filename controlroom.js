@@ -255,15 +255,40 @@ async function startControlRoom() {
 
 
 const appearanceKey = "controlroom_appearance_v1";
-const appearanceDefaults = {name:"ControlRoom",todo:"ToDo",cases:"Problem Solving",accent:"#91dfac",transparency:50,theme:"system"};
+const appLabels = {todo:"ToDo",cases:"Problem Solving",library:"Quality Library",finance:"FinanceRoom"};
+const appOrder = Object.keys(appLabels);
+const dashboardLabels = {
+  dueTitle: ["due-title","Da seguire oggi"],
+  overdueTitle: ["due-overdue-title","Scaduti"],
+  todayTitle: ["due-today-title","Oggi"],
+  weekTitle: ["due-week-title","Prossimi 7 giorni"],
+  tasksTitle: ["tasks-title-label","Attività"],
+  todoTitle: ["tasks-todo-title","Da fare"],
+  doingTitle: ["tasks-doing-title","In corso"],
+  testTitle: ["tasks-test-title","In test"],
+  casesTitle: ["cases-title","Fascicoli aperti"]
+};
+const appearanceDefaults = {
+  name:"ControlRoom", ...appLabels,
+  ...Object.fromEntries(Object.entries(dashboardLabels).map(([key,[,label]]) => [key,label])),
+  appOrder, panelOrder:"tasks", accent:"#91dfac", transparency:50, theme:"system"
+};
+const labelLimits = {
+  name:36,
+  ...Object.fromEntries(appOrder.map(key => [key,30])),
+  ...Object.fromEntries(Object.keys(dashboardLabels).map(key => [key,40]))
+};
 
 function normalizeAppearance(value) {
-  const clean = Object.fromEntries(["name","todo","cases"].map(key => {
-    const label = typeof value?.[key] === "string" ? value[key].trim().slice(0,key==="name"?36:30) : "";
+  const clean = Object.fromEntries(Object.entries(labelLimits).map(([key,limit]) => {
+    const label = typeof value?.[key] === "string" ? value[key].trim().slice(0,limit) : "";
     return [key,label||appearanceDefaults[key]];
   }));
   const level = Number(value?.transparency);
+  const savedOrder = Array.isArray(value?.appOrder) ? value.appOrder.filter(key => appOrder.includes(key)) : [];
   return {...clean,
+    appOrder:[...new Set([...savedOrder,...appOrder])],
+    panelOrder:value?.panelOrder === "cases" ? "cases" : "tasks",
     accent: typeof value?.accent === "string" && /^#[a-f0-9]{6}$/i.test(value.accent) ? value.accent : appearanceDefaults.accent,
     transparency:Number.isFinite(level)&&level>=0&&level<=100?level:appearanceDefaults.transparency,
     theme:["system","light","dark"].includes(value?.theme)?value.theme:appearanceDefaults.theme
@@ -272,6 +297,31 @@ function normalizeAppearance(value) {
 
 function initAppearance() {
   const modal = $("appearance-dialog"), form = $("appearance-form");
+  const list = $("app-order");
+  const tabs = document.querySelector(".app-tabs");
+  const dashboard = $("dashboard");
+  const panels = {
+    tasks:$("tasks-title").closest(".panel"),
+    cases:$("cases-title").closest(".panel")
+  };
+  const editorRows = new Map([...list.children].map(row => [row.dataset.app,row]));
+  const tabLinks = new Map([...tabs.children].map(link => [link.querySelector("[data-app-label]").dataset.appLabel,link]));
+  const updateOrderButtons = () => {
+    const rows = [...list.children];
+    rows.forEach((row,index) => {
+      row.querySelector('[data-move="-1"]').setAttribute("aria-disabled",index === 0);
+      row.querySelector('[data-move="1"]').setAttribute("aria-disabled",index === rows.length-1);
+    });
+  };
+  list.addEventListener("click",event => {
+    const button = event.target.closest("button[data-move]");
+    if (!button || button.getAttribute("aria-disabled") === "true") return;
+    const row = button.closest("li");
+    if (button.dataset.move === "-1") row.previousElementSibling.before(row);
+    else row.nextElementSibling.after(row);
+    updateOrderButtons();
+    button.focus();
+  });
   let current = appearanceDefaults;
   try { current = normalizeAppearance(JSON.parse(localStorage.getItem(appearanceKey))); } catch {}
   const apply = values => {
@@ -283,12 +333,18 @@ function initAppearance() {
     document.querySelectorAll("[data-app-label]").forEach(node => {
       node.textContent = values[node.dataset.appLabel];
     });
+    for (const [key,[id]] of Object.entries(dashboardLabels)) $(id).textContent = values[key];
+    tabs.append(...values.appOrder.map(key => tabLinks.get(key)));
+    dashboard.prepend(panels[values.panelOrder]);
     sourceNames.todo = values.todo;
     sourceNames.cases = values.cases;
     if (!$("dashboard").hidden) renderDashboard();
   };
   const fill = values => {
-    for (const [key,value] of Object.entries(values)) form.elements.namedItem(key).value = value;
+    const {appOrder: order,...fields} = values;
+    for (const [key,value] of Object.entries(fields)) form.elements.namedItem(key).value = value;
+    list.append(...order.map(key => editorRows.get(key)));
+    updateOrderButtons();
     $("appearance-message").textContent = "";
   };
   apply(current);
@@ -297,7 +353,10 @@ function initAppearance() {
   $("appearance-close").addEventListener("click",() => modal.close());
   form.addEventListener("submit",event => {
     event.preventDefault();
-    const next = normalizeAppearance(Object.fromEntries(new FormData(form)));
+    const next = normalizeAppearance({
+      ...Object.fromEntries(new FormData(form)),
+      appOrder:[...list.children].map(row => row.dataset.app)
+    });
     try {
       localStorage.setItem(appearanceKey,JSON.stringify(next));
     } catch {
