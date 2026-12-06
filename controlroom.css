@@ -132,7 +132,7 @@ dialog::backdrop{background:#102a2480}
 @media(max-width:560px){.masthead-controls{margin-inline-start:0;width:100%}}
 
 .due-layout {
-  --tab-width: 10rem;
+  --tab-width: clamp(112px, calc((100vw - 1120px) / 2 - 10px), 160px);
   --tab-overlap: 12px;
   position: relative;
   isolation: isolate;
@@ -200,7 +200,7 @@ dialog::backdrop{background:#102a2480}
 .app-tabs .app-tab:focus-visible { transform: translateX(-8px); outline-offset: 1px; }
 .app-tabs .app-tab:active { transform: translateX(-10px); }
 
-@media (max-width: 1459px) {
+@media (max-width: 1359px) {
   .due-layout { --tab-width: 56px; }
   .app-tabs .app-tab { justify-content: center; padding-inline: 0 var(--tab-overlap); }
   .due-layout:has(+ .dashboard[hidden]) .app-tab { min-width: 44px; padding-inline: 0; }
