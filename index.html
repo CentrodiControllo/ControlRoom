@@ -7,7 +7,7 @@
   <title>ControlRoom</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./icona-vetro-192.png">
-  <link rel="stylesheet" href="./controlroom.css?v=18">
+  <link rel="stylesheet" href="./controlroom.css?v=19">
   <link rel="icon" href="./favicon-vetro-32.png" type="image/png" sizes="32x32">
 </head>
 <body>
@@ -17,22 +17,19 @@
         <img class="controlroom-logo" src="./icona-vetro-192.png" alt="" width="50" height="50">
         <div><h1 id="controlroom-name">ControlRoom</h1><p id="today-label"></p></div>
       </div>
-      <div class="masthead-controls">
-      <div class="appearance-control">
-        <button type="button" id="customize-controlroom"><svg class="ecosystem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h8m4 0h4M4 17h4m4 0h8M12 4v6M8 14v6"/></svg>Personalizza</button>
-      </div>
-
-    <section class="account" aria-label="Accesso Firebase">
-      <p id="account-status" role="status">Connessione a Firebase in corso…</p>
-      <form id="login" hidden>
-        <label>Email <input name="email" type="email" autocomplete="username" required></label>
-        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-        <button class="primary">Accedi</button>
-      </form>
-      <button id="logout" type="button" hidden>Esci</button>
-      <button id="retry-connection" type="button" hidden>Riprova</button>
-    </section>
-      </div>
+      <section class="account masthead-controls" aria-label="Accesso Firebase">
+        <div class="account-actions">
+          <button type="button" id="customize-controlroom"><svg class="ecosystem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h8m4 0h4M4 17h4m4 0h8M12 4v6M8 14v6"/></svg>Personalizza</button>
+          <button id="logout" type="button" hidden>Esci</button>
+        </div>
+        <p id="account-status" role="status">Connessione a Firebase in corso…</p>
+        <form id="login" hidden>
+          <label>Email <input name="email" type="email" autocomplete="username" required></label>
+          <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+          <button class="primary">Accedi</button>
+        </form>
+        <button id="retry-connection" type="button" hidden>Riprova</button>
+      </section>
     </header>
 
     <div class="due-layout">

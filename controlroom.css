@@ -126,10 +126,18 @@ dialog::backdrop{background:#102a2480}
 @media(max-width:850px){.dashboard{grid-template-columns:1fr}}
 @media(max-width:560px){.task-board{grid-template-columns:1fr}}
 
-.masthead-controls{margin-inline-start:auto;display:grid;gap:6px;min-width:0}
-.masthead-controls .account{justify-content:flex-start;gap:6px 10px}
-.masthead-controls .account>p{margin:0}
-@media(max-width:560px){.masthead-controls{margin-inline-start:0;width:100%}}
+.masthead .masthead-controls {
+  display: grid;
+  justify-content: stretch;
+  justify-items: end;
+  gap: 6px;
+  max-width: 100%;
+  margin-inline-start: auto;
+  text-align: end;
+}
+.account-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 10px; }
+.masthead-controls #login { justify-content: flex-end; text-align: start; }
+@media (max-width: 560px) { .masthead .masthead-controls { width: 100%; } }
 
 .due-layout {
   --tab-width: clamp(112px, calc((100vw - 1120px) / 2 - 10px), 160px);
