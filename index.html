@@ -7,17 +7,11 @@
   <title>ControlRoom</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./icona-vetro-192.png">
-  <link rel="stylesheet" href="./controlroom.css?v=13">
+  <link rel="stylesheet" href="./controlroom.css?v=14">
   <link rel="icon" href="./favicon-vetro-32.png" type="image/png" sizes="32x32">
 </head>
 <body>
   <main class="shell">
-    <nav class="app-tabs" aria-label="App dell’ecosistema">
-      <a href="../ToDoApp/" class="button app-tab app-tab--todo"><svg class="ecosystem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2m-6 8 2 2 4-4"/></svg><span data-app-label="todo">ToDo</span></a>
-      <a href="../AppProblemSolving/" class="button app-tab app-tab--cases"><svg class="ecosystem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 3v17h17M8 16v-4m5 4V8m5 8V5"/></svg><span data-app-label="cases">Problem Solving</span></a>
-      <a href="../QualityLibrary/" class="button app-tab app-tab--library"><svg class="ecosystem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l4-1 4 15-4 1z"/></svg><span>Quality Library</span></a>
-      <a href="../FinanceRoom/" class="button app-tab app-tab--finance"><svg class="ecosystem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18m-6 5h3"/></svg><span>FinanceRoom</span></a>
-    </nav>
     <header class="masthead">
       <div class="brand">
         <img class="controlroom-logo" src="./icona-vetro-192.png" alt="" width="50" height="50">
@@ -41,27 +35,34 @@
       </div>
     </header>
 
+    <section class="panel due-panel">
+      <h2 id="due-title">Da seguire oggi</h2>
+      <nav class="app-tabs" aria-label="App dell’ecosistema">
+        <a href="../ToDoApp/" class="button app-tab app-tab--todo"><svg class="ecosystem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2m-6 8 2 2 4-4"/></svg><span data-app-label="todo">ToDo</span></a>
+        <a href="../AppProblemSolving/" class="button app-tab app-tab--cases"><svg class="ecosystem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 3v17h17M8 16v-4m5 4V8m5 8V5"/></svg><span data-app-label="cases">Problem Solving</span></a>
+        <a href="../QualityLibrary/" class="button app-tab app-tab--library"><svg class="ecosystem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l4-1 4 15-4 1z"/></svg><span>Quality Library</span></a>
+        <a href="../FinanceRoom/" class="button app-tab app-tab--finance"><svg class="ecosystem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18m-6 5h3"/></svg><span>FinanceRoom</span></a>
+      </nav>
+      <div class="due-grid">
+        <section class="due-column overdue" aria-labelledby="due-overdue-title">
+          <div class="panel-heading"><h3 id="due-overdue-title">Scaduti</h3><span id="due-overdue-count" class="count"></span></div>
+          <p id="due-overdue-message" class="list-message"></p>
+          <ul id="due-overdue-list" tabindex="0" aria-labelledby="due-overdue-title"></ul>
+        </section>
+        <section class="due-column today" aria-labelledby="due-today-title">
+          <div class="panel-heading"><h3 id="due-today-title">Oggi</h3><span id="due-today-count" class="count"></span></div>
+          <p id="due-today-message" class="list-message"></p>
+          <ul id="due-today-list" tabindex="0" aria-labelledby="due-today-title"></ul>
+        </section>
+        <section class="due-column week" aria-labelledby="due-week-title">
+          <div class="panel-heading"><h3 id="due-week-title">Prossimi 7 giorni</h3><span id="due-week-count" class="count"></span></div>
+          <p id="due-week-message" class="list-message"></p>
+          <ul id="due-week-list" tabindex="0" aria-labelledby="due-week-title"></ul>
+        </section>
+      </div>
+    </section>
+
     <div id="dashboard" class="dashboard" hidden>
-      <section class="panel due-panel" aria-labelledby="due-title">
-        <h2 id="due-title">Da seguire oggi</h2>
-        <div class="due-grid">
-          <section class="due-column overdue" aria-labelledby="due-overdue-title">
-            <div class="panel-heading"><h3 id="due-overdue-title">Scaduti</h3><span id="due-overdue-count" class="count"></span></div>
-            <p id="due-overdue-message" class="list-message"></p>
-            <ul id="due-overdue-list" tabindex="0" aria-labelledby="due-overdue-title"></ul>
-          </section>
-          <section class="due-column today" aria-labelledby="due-today-title">
-            <div class="panel-heading"><h3 id="due-today-title">Oggi</h3><span id="due-today-count" class="count"></span></div>
-            <p id="due-today-message" class="list-message"></p>
-            <ul id="due-today-list" tabindex="0" aria-labelledby="due-today-title"></ul>
-          </section>
-          <section class="due-column week" aria-labelledby="due-week-title">
-            <div class="panel-heading"><h3 id="due-week-title">Prossimi 7 giorni</h3><span id="due-week-count" class="count"></span></div>
-            <p id="due-week-message" class="list-message"></p>
-            <ul id="due-week-list" tabindex="0" aria-labelledby="due-week-title"></ul>
-          </section>
-        </div>
-      </section>
       <section class="panel" aria-labelledby="tasks-title">
         <div class="panel-heading"><h2 id="tasks-title">Attività <span data-app-label="todo">ToDo</span></h2><span id="tasks-count" class="count"></span></div>
         <p id="tasks-message" class="list-message"></p>
