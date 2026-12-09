@@ -140,7 +140,7 @@ dialog::backdrop{background:#102a2480}
 @media (max-width: 560px) { .masthead .masthead-controls { width: 100%; } }
 
 .due-layout {
-  --tab-width: clamp(112px, calc((100vw - 1120px) / 2 - 10px), 160px);
+  --tab-width: clamp(112px, calc((100vw - 1120px) / 2 - 10px), 112px);
   --tab-overlap: 12px;
   position: relative;
   isolation: isolate;
@@ -312,4 +312,10 @@ dialog::backdrop{background:#102a2480}
   .dashboard:has(> [aria-labelledby="cases-title"]:first-child) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
   }
+}
+
+/* Linguette desktop compatte, nomi disposti su due righe. */
+@media (min-width: 1360px) {
+  .app-tabs .app-tab { gap: 6px; padding-inline: 8px calc(5px + var(--tab-overlap)); }
+  .app-tabs .app-tab span { white-space: pre-line; line-height: 1.2; }
 }
