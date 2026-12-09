@@ -331,7 +331,11 @@ function initAppearance() {
     document.documentElement.style.setProperty("--mint",values.accent);
     document.documentElement.style.setProperty("--transparency",values.transparency/100);
     document.querySelectorAll("[data-app-label]").forEach(node => {
-      node.textContent = values[node.dataset.appLabel];
+      const key = node.dataset.appLabel;
+      const label = values[key];
+      const stacked = {cases:"Problem\nSolving",library:"Quality\nLibrary",finance:"Finance\nRoom"};
+      node.textContent = node.closest(".app-tabs") && stacked[key] &&
+        (label === appLabels[key] || (key === "finance" && label === "Finance Room")) ? stacked[key] : label;
     });
     for (const [key,[id]] of Object.entries(dashboardLabels)) $(id).textContent = values[key];
     tabs.append(...values.appOrder.map(key => tabLinks.get(key)));
