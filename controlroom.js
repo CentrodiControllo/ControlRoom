@@ -41,6 +41,16 @@ function checkCases(value) {
   return array(parsed.cases);
 }
 
+function alarmTime(alarm, settings = {}) {
+  const civil = date => Date.parse(date+'T00:00:00Z') / 86400000;
+  const monday = date => { const n=civil(date); return n-((n+3)%7+7)%7; };
+  let shift=settings.shift==='afternoon'?'afternoon':'morning';
+  if(settings.autoShift && isoDate(settings.shiftAnchor) && isoDate(alarm.nextDate)) {
+    const diff=Math.round((monday(alarm.nextDate)-monday(settings.shiftAnchor))/7);
+    if(Math.abs(diff%2)===1) shift=shift==='morning'?'afternoon':'morning';
+  }
+  return (alarm.timeMode==='shift'?(shift==='morning'?alarm.morningTime:alarm.afternoonTime):null)||alarm.time||'08:30';
+}
 function overview(todo, cases, links) {
   const projects = new Map(array(todo?.projects).map(project => [project.id,{
     name:text(project.name),
@@ -64,8 +74,8 @@ function overview(todo, cases, links) {
     if (isoDate(alarm.nextDate) && text(alarm.title).trim()) {
       const project = projects.get(alarm.projectId);
       due.set("reminder:"+alarm.id,{app:"todo",title:alarm.title,date:alarm.nextDate,color:project?.color||"#7864cf",
-        label:project?.name||sourceNames.todo,
-        details:["Promemoria",text(alarm.time)].filter(Boolean).join(" · ")});
+        label:alarm.projectId==="__other__"?"Altro":(project?.name||sourceNames.todo),
+        details:["Promemoria",alarmTime(alarm,todo?.settings)].filter(Boolean).join(" · ")});
     }
   }
   for (const item of cases) {
