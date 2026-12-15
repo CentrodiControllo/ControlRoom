@@ -265,7 +265,7 @@ async function startControlRoom() {
 
 
 const appearanceKey = "controlroom_appearance_v1";
-const appLabels = {todo:"ToDo",cases:"Problem Solving",library:"Quality Library",finance:"FinanceRoom"};
+const appLabels = {todo:"ToDo",cases:"Problem Solving",library:"Quality Library",finance:"FinanceRoom",fitness:"Fitness Room"};
 const appOrder = Object.keys(appLabels);
 const dashboardLabels = {
   dueTitle: ["due-title","Da seguire oggi"],
@@ -343,7 +343,7 @@ function initAppearance() {
     document.querySelectorAll("[data-app-label]").forEach(node => {
       const key = node.dataset.appLabel;
       const label = values[key];
-      const stacked = {cases:"Problem\nSolving",library:"Quality\nLibrary",finance:"Finance\nRoom"};
+      const stacked = {cases:"Problem\nSolving",library:"Quality\nLibrary",finance:"Finance\nRoom",fitness:"Fitness\nRoom"};
       node.textContent = node.closest(".app-tabs") && stacked[key] &&
         (label === appLabels[key] || (key === "finance" && label === "Finance Room")) ? stacked[key] : label;
     });
