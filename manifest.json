@@ -3,7 +3,7 @@
   "name": "ControlRoom",
   "short_name": "ControlRoom",
   "start_url": "./",
-  "scope": "./",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#dcf7e4",
   "theme_color": "#91dfac",
