@@ -150,7 +150,7 @@ dialog::backdrop{background:#102a2480}
 .due-panel {
   position: relative;
   z-index: 1;
-  min-block-size: 270px;
+  min-block-size: 330px;
 }
 
 .due-panel > h2 { font-size: 1.28rem; margin-bottom: 10px; }
@@ -176,6 +176,7 @@ dialog::backdrop{background:#102a2480}
 .app-tab--cases { --tab-color: #71d5d0; --tab-ink: #0e3739; }
 .app-tab--library { --tab-color: #873854; --tab-ink: #fff; --tab-glint: #ffffff52; }
 .app-tab--finance { --tab-color: #56AD91; --tab-ink: #102a22; }
+.app-tab--fitness { --tab-color: #315FEF; --tab-ink: #fff; --tab-glint: #ffffff65; }
 
 .app-tabs .app-tab {
   position: relative;
@@ -231,7 +232,7 @@ dialog::backdrop{background:#102a2480}
     --dock-inset: 17px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(226px, auto);
+    grid-template-rows: auto minmax(280px, auto);
     row-gap: 10px;
   }
   .due-panel {
@@ -272,7 +273,7 @@ dialog::backdrop{background:#102a2480}
   .due-panel .due-grid { margin-inline-start: calc(var(--dock-width) + var(--dock-gap)); }
 }
 
-/* Telefono stretto: i quattro accessi rimangono interni senza debordare. */
+/* Telefono stretto: i cinque accessi rimangono interni senza debordare. */
 @media (max-width: 480px) {
   .due-layout:has(+ .dashboard:not([hidden])) {
     --dock-inset: 13px;
