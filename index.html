@@ -15,7 +15,8 @@
     #internal-app { display:flex; flex-direction:column; }
     #internal-view { flex:1; min-height:0; }
     #internal-app iframe { display:block; width:100%; height:100%; border:0; }
-    body.internal-app-open { overflow:hidden; }
+    html.internal-app-open, body.internal-app-open { overflow:hidden; background:var(--internal-app-color) !important; color-scheme:var(--internal-app-scheme, dark); }
+    body.internal-app-open::before { display:none !important; }
     body.internal-app-open > .shell { visibility:hidden; }
   </style>
 </head>
@@ -131,6 +132,9 @@
         frame.remove(); frame = null; active = null;
         host.hidden = true; shell.inert = false;
         document.body.classList.remove("internal-app-open");
+        document.documentElement.classList.remove("internal-app-open");
+        document.documentElement.style.removeProperty("--internal-app-color");
+        document.documentElement.style.removeProperty("--internal-app-scheme");
         theme.content = originalTheme;
         window.scrollTo(0,scrollPosition);
         previousLink?.focus({preventScroll:true});
@@ -174,6 +178,9 @@
         host.style.background=app.color;
         host.hidden=false; shell.inert=true;
         document.body.classList.add("internal-app-open");
+        document.documentElement.style.setProperty("--internal-app-color",app.color);
+        document.documentElement.style.setProperty("--internal-app-scheme",key==="fitness"||key==="library"?"dark":"light");
+        document.documentElement.classList.add("internal-app-open");
         theme.content=app.color;
         view.append(current);
         if(push) history.pushState({controlroomInternal:key},"","#"+key);
