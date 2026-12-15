@@ -12,6 +12,9 @@
   <style>
     #internal-app[hidden] { display:none !important; }
     #internal-app { position:fixed; inset:0; z-index:10000; background:#061431; }
+    #internal-app { display:flex; flex-direction:column; }
+    #internal-home { flex:none; align-self:flex-start; margin:4px 8px; padding:4px 12px; min-height:32px; border-radius:999px; background:#fff; color:#173d35; font-size:13px; }
+    #internal-view { flex:1; min-height:0; }
     #internal-app iframe { display:block; width:100%; height:100%; border:0; }
     body.internal-app-open { overflow:hidden; }
     body.internal-app-open > .shell { visibility:hidden; }
@@ -101,76 +104,102 @@
     </div>
   </main>
 
-  <section id="internal-app" aria-label="Fitness Room" hidden></section>
+  <section id="internal-app" aria-label="Applicazione interna" hidden>
+    <button id="internal-home" type="button" aria-label="Torna a ControlRoom">← ControlRoom</button>
+    <div id="internal-view"></div>
+  </section>
   <script>
     (() => {
       const host = document.getElementById("internal-app");
+      const view = document.getElementById("internal-view");
+      const home = document.getElementById("internal-home");
       const shell = document.querySelector("main.shell");
-      const link = document.querySelector(".app-tab--fitness");
       const theme = document.querySelector('meta[name="theme-color"]');
       const originalTheme = theme.content;
-      let frame = null;
-      let scrollPosition = 0;
-      const isHome = url => url.origin === location.origin &&
-        /^\/ControlRoom\/(?:index\.html)?$/i.test(url.pathname);
+      const apps = {
+        todo: {path:"/ToDoApp/",name:"ToDo",color:"#c5ace7"},
+        cases: {path:"/AppProblemSolving/",name:"Problem Solving",color:"#72cbd1"},
+        library: {path:"/QualityLibrary/",name:"Quality Library",color:"#80334b"},
+        finance: {path:"/FinanceRoom/",name:"Finance Room",color:"#56ad91"},
+        fitness: {path:"/FitnessRoom/",name:"Fitness Room",color:"#061431"}
+      };
+      let frame = null, active = null, previousLink = null, scrollPosition = 0;
+      const isHome = url => url.origin === location.origin && /^\/ControlRoom\/(?:index\.html)?$/i.test(url.pathname);
+      function appKey(url) {
+        if (url.origin !== location.origin) return null;
+        return Object.keys(apps).find(key=>url.pathname===apps[key].path || url.pathname===apps[key].path+"index.html") || null;
+      }
       function closeApp() {
         if (!frame) return;
-        frame.remove();
-        frame = null;
-        host.hidden = true;
-        shell.inert = false;
+        frame.remove(); frame = null; active = null;
+        host.hidden = true; shell.inert = false;
         document.body.classList.remove("internal-app-open");
         theme.content = originalTheme;
-        window.scrollTo(0, scrollPosition);
-        link.focus({preventScroll:true});
+        window.scrollTo(0,scrollPosition);
+        previousLink?.focus({preventScroll:true});
       }
       function returnHome() {
         closeApp();
-        if (history.state?.controlroomInternal === "fitness") history.back();
+        history.replaceState(null,"",location.pathname+location.search);
       }
-      function openApp(push = true) {
-        if (frame) return;
-        scrollPosition = window.scrollY;
-        frame = document.createElement("iframe");
-        frame.title = "Fitness Room";
-        frame.allow = "fullscreen";
-        frame.allowFullscreen = true;
-        frame.addEventListener("load", () => {
-          if (!frame) return;
+      function openApp(key,href,push=true,link=null) {
+        if (!Object.hasOwn(apps,key)) return;
+        const url = new URL(href,location.href);
+        if (appKey(url)!==key) return;
+        if (frame) closeApp();
+        const app=apps[key];
+        previousLink=link || document.querySelector(".app-tab--"+key);
+        scrollPosition=window.scrollY;
+        active=key;
+        const current=document.createElement("iframe");
+        frame=current;
+        current.title=app.name;
+        current.allow="fullscreen";
+        current.allowFullscreen=true;
+        current.addEventListener("load",()=>{
+          if(frame!==current)return;
           try {
-            const url = new URL(frame.contentWindow.location.href);
-            if (isHome(url)) { returnHome(); return; }
-            const doc = frame.contentDocument;
-            doc.addEventListener("click", event => {
-              const anchor = event.target.closest?.("a[href]");
-              if (!anchor) return;
-              if (isHome(new URL(anchor.href))) {
+            const loaded=new URL(current.contentWindow.location.href);
+            if(isHome(loaded)){returnHome();return;}
+            const doc=current.contentDocument;
+            if(!doc)return;
+            doc.addEventListener("click",event=>{
+              const anchor=event.target.closest?.("a[href]");
+              if(anchor && isHome(new URL(anchor.href))){
                 event.preventDefault();
+                event.stopImmediatePropagation();
                 returnHome();
               }
-            }, true);
-          } catch (error) {
-            console.warn("ControlRoom: navigazione interna non accessibile", error);
-          }
+            },true);
+          }catch(error){console.warn("ControlRoom: navigazione interna non accessibile",error);}
         });
-        frame.src = link.href;
-        host.hidden = false;
-        shell.inert = true;
+        current.src=url.href;
+        host.style.background=app.color;
+        host.hidden=false; shell.inert=true;
         document.body.classList.add("internal-app-open");
-        theme.content = "#061431";
-        host.append(frame);
-        if (push) history.pushState({controlroomInternal:"fitness"}, "", "#fitness");
+        theme.content=app.color;
+        view.append(current);
+        if(push) history.pushState({controlroomInternal:key},"","#"+key);
       }
-      link.addEventListener("click", event => {
-        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      home.addEventListener("click",returnHome);
+      shell.addEventListener("click",event=>{
+        const link=event.target.closest?.("a[href]");
+        if(!link||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;
+        const key=appKey(new URL(link.href));
+        if(!key)return;
         event.preventDefault();
-        openApp();
-      });
-      window.addEventListener("popstate", () => {
-        if (location.hash === "#fitness") openApp(false);
-        else closeApp();
-      });
-      if (location.hash === "#fitness") openApp(false);
+        event.stopImmediatePropagation();
+        openApp(key,link.href,true,link);
+      },true);
+      function restoreRoute(){
+        const key=location.hash.slice(1);
+        if(!Object.hasOwn(apps,key)){closeApp();return;}
+        if(active===key)return;
+        const link=document.querySelector(".app-tab--"+key);
+        openApp(key,link?.href||apps[key].path,false,link);
+      }
+      window.addEventListener("popstate",restoreRoute);
+      restoreRoute();
     })();
   </script>
   <dialog id="appearance-dialog" aria-labelledby="appearance-heading">
