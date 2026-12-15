@@ -13,7 +13,6 @@
     #internal-app[hidden] { display:none !important; }
     #internal-app { position:fixed; inset:0; z-index:10000; background:#061431; }
     #internal-app { display:flex; flex-direction:column; }
-    #internal-home { flex:none; align-self:flex-start; margin:4px 8px; padding:4px 12px; min-height:32px; border-radius:999px; background:#fff; color:#173d35; font-size:13px; }
     #internal-view { flex:1; min-height:0; }
     #internal-app iframe { display:block; width:100%; height:100%; border:0; }
     body.internal-app-open { overflow:hidden; }
@@ -105,14 +104,12 @@
   </main>
 
   <section id="internal-app" aria-label="Applicazione interna" hidden>
-    <button id="internal-home" type="button" aria-label="Torna a ControlRoom">← ControlRoom</button>
     <div id="internal-view"></div>
   </section>
   <script>
     (() => {
       const host = document.getElementById("internal-app");
       const view = document.getElementById("internal-view");
-      const home = document.getElementById("internal-home");
       const shell = document.querySelector("main.shell");
       const theme = document.querySelector('meta[name="theme-color"]');
       const originalTheme = theme.content;
@@ -181,7 +178,6 @@
         view.append(current);
         if(push) history.pushState({controlroomInternal:key},"","#"+key);
       }
-      home.addEventListener("click",returnHome);
       shell.addEventListener("click",event=>{
         const link=event.target.closest?.("a[href]");
         if(!link||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;
