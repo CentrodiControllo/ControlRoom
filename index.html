@@ -9,6 +9,13 @@
   <link rel="apple-touch-icon" href="./icona-vetro-192.png">
   <link rel="stylesheet" href="./controlroom.css?v=22">
   <link rel="icon" href="./favicon-vetro-32.png" type="image/png" sizes="32x32">
+  <style>
+    #internal-app[hidden] { display:none !important; }
+    #internal-app { position:fixed; inset:0; z-index:10000; background:#061431; }
+    #internal-app iframe { display:block; width:100%; height:100%; border:0; }
+    body.internal-app-open { overflow:hidden; }
+    body.internal-app-open > .shell { visibility:hidden; }
+  </style>
 </head>
 <body>
   <main class="shell">
@@ -94,6 +101,78 @@
     </div>
   </main>
 
+  <section id="internal-app" aria-label="Fitness Room" hidden></section>
+  <script>
+    (() => {
+      const host = document.getElementById("internal-app");
+      const shell = document.querySelector("main.shell");
+      const link = document.querySelector(".app-tab--fitness");
+      const theme = document.querySelector('meta[name="theme-color"]');
+      const originalTheme = theme.content;
+      let frame = null;
+      let scrollPosition = 0;
+      const isHome = url => url.origin === location.origin &&
+        /^\/ControlRoom\/(?:index\.html)?$/i.test(url.pathname);
+      function closeApp() {
+        if (!frame) return;
+        frame.remove();
+        frame = null;
+        host.hidden = true;
+        shell.inert = false;
+        document.body.classList.remove("internal-app-open");
+        theme.content = originalTheme;
+        window.scrollTo(0, scrollPosition);
+        link.focus({preventScroll:true});
+      }
+      function returnHome() {
+        closeApp();
+        if (history.state?.controlroomInternal === "fitness") history.back();
+      }
+      function openApp(push = true) {
+        if (frame) return;
+        scrollPosition = window.scrollY;
+        frame = document.createElement("iframe");
+        frame.title = "Fitness Room";
+        frame.allow = "fullscreen";
+        frame.allowFullscreen = true;
+        frame.addEventListener("load", () => {
+          if (!frame) return;
+          try {
+            const url = new URL(frame.contentWindow.location.href);
+            if (isHome(url)) { returnHome(); return; }
+            const doc = frame.contentDocument;
+            doc.addEventListener("click", event => {
+              const anchor = event.target.closest?.("a[href]");
+              if (!anchor) return;
+              if (isHome(new URL(anchor.href))) {
+                event.preventDefault();
+                returnHome();
+              }
+            }, true);
+          } catch (error) {
+            console.warn("ControlRoom: navigazione interna non accessibile", error);
+          }
+        });
+        frame.src = link.href;
+        host.hidden = false;
+        shell.inert = true;
+        document.body.classList.add("internal-app-open");
+        theme.content = "#061431";
+        host.append(frame);
+        if (push) history.pushState({controlroomInternal:"fitness"}, "", "#fitness");
+      }
+      link.addEventListener("click", event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        event.preventDefault();
+        openApp();
+      });
+      window.addEventListener("popstate", () => {
+        if (location.hash === "#fitness") openApp(false);
+        else closeApp();
+      });
+      if (location.hash === "#fitness") openApp(false);
+    })();
+  </script>
   <dialog id="appearance-dialog" aria-labelledby="appearance-heading">
     <form id="appearance-form" class="appearance-form">
       <h2 id="appearance-heading">Personalizza ControlRoom</h2>
