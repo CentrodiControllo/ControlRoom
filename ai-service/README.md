@@ -33,7 +33,7 @@ Limiti Cloudflare Free, CPU e D1 devono essere verificati nell'ambiente reale. S
 ## Prossimi passi, non ancora eseguiti
 1. Creare un account Cloudflare Free, Worker e D1 separato senza piano a pagamento.
 2. Verificare che runtime, limiti CPU, certificati Google e transazioni D1 funzionino con richieste simulate; applicare lo schema solo al nuovo DB. Non distribuire in produzione finché i test non passano.
-3. Configurare il UID amministratore come segreto ADMIN_UID. Configurare chiave API dedicata come segreto OPENAI_API_KEY soltanto dopo approvazione del conto OpenAI e impostazione limiti; mai in GitHub o chat. Lasciare AI_LIVE=false.
+3. L'UID amministratore (identificativo non segreto, già presente nel client Control Room) è impostato in ADMIN_UID_CONFIG nella configurazione Wrangler; il Worker verifica sempre progetto, firma e UID del token Firebase. Configurare chiave API dedicata come segreto OPENAI_API_KEY soltanto dopo approvazione del conto OpenAI e impostazione limiti; mai in GitHub o chat. Lasciare AI_LIVE=false.
 4. Implementare gestione amministrativa protetta e collegare GET usage alla dashboard; definire politica cambio/imposte e riconciliazione fattura.
 5. Autorizzare utenti e modelli in modo esplicito, approvare una prova minima a pagamento, poi abilitare il servizio.
 6. Integrare una app alla volta attraverso il client autenticato, senza modificare i dati esistenti. Fase immagini separata, non implementata.
