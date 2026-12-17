@@ -20,5 +20,10 @@
   "preview_urls": false,
   "observability": {
     "enabled": false
+  },
+  "secrets": {
+    "required": [
+      "OPENAI_API_KEY"
+    ]
   }
 }
