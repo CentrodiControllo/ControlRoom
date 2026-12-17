@@ -1,4 +1,5 @@
 const URL_CONFIG="https://controlroom-ai.pasquale-lmpsrl.workers.dev/v1/admin/config";
+const URL_TEST="https://controlroom-ai.pasquale-lmpsrl.workers.dev/v1/admin/test";
 const APP_NAMES={fitness:"Fitness Room",library:"Quality Library","problem-solving":"Problem Solving"};
 const MODEL_NAMES={"gpt-6-luna":"GPT-6 Luna","gpt-6.1-terra":"GPT-6.1 Terra","gpt-6.2-sol":"GPT-6.2 Sol","gpt-6.3-astra":"GPT-6.3 Astra"};
 const $=id=>document.getElementById(id);
@@ -32,6 +33,7 @@ export function initAiAdmin({getUser,onUsage}){
   busy=value;
   content.querySelectorAll("input,select,button").forEach(el=>{el.disabled=value});
   if(!value&&config&&!config.runtimeConfigured&&config.settings.enabled===0)$("ai-admin-enabled").disabled=true;
+  if(!value&&(!config?.runtimeConfigured||config.settings.enabled!==1))$("ai-test-button").disabled=true;
   if(!value&&config&&!config.people.length)$("ai-permission-form").querySelector("button[type=submit]").disabled=true;
  }
  function resetPerson(){
@@ -108,6 +110,7 @@ export function initAiAdmin({getUser,onUsage}){
   $("ai-note").hidden=false;
   $("ai-tab-admin").setAttribute("aria-pressed","false");$("ai-tab-usage").setAttribute("aria-pressed","true");
   for(const id of ["ai-app-controls","ai-people-controls","ai-permission-controls","ai-perm-person","ai-perm-app","ai-perm-model"])$(id).replaceChildren();
+  $("ai-test-result").textContent="";
   $("ai-perm-uid").value="";$("ai-admin-eur").value="";$("ai-admin-usd").value="";$("ai-admin-enabled").checked=false;resetPerson();setBusy(false);
  }
  $("ai-tab-usage").addEventListener("click",()=>{reset();onUsage();});
@@ -117,6 +120,31 @@ export function initAiAdmin({getUser,onUsage}){
   $("ai-tab-admin").setAttribute("aria-pressed","true");$("ai-tab-usage").setAttribute("aria-pressed","false");
   $("ai-period").textContent="Amministrazione";
   request();
+ });
+ $("ai-test-button").addEventListener("click",async()=>{
+  if(busy||!config?.runtimeConfigured||config.settings.enabled!==1)return;
+  const user=getUser();if(!user||view.hidden)return;
+  const n=++serial;
+  controller?.abort();controller=new AbortController();const signal=controller.signal;
+  const timeout=setTimeout(()=>controller.abort(),60000);
+  const out=$("ai-test-result");
+  setBusy(true);out.textContent="Richiesta di prova in corso…";
+  try{
+   const token=await user.getIdToken();
+   if(n!==serial||user!==getUser())return;
+   const response=await fetch(URL_TEST,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({requestId:crypto.randomUUID()}),signal,cache:"no-store"});
+   const data=await response.json();
+   if(n!==serial||user!==getUser()||view.hidden)return;
+   if(!response.ok){
+    const messages={request_uncertain:"Esito incerto: non ripetere il collaudo prima di verificare i consumi.",budget_exhausted:"Budget disponibile insufficiente.",user_budget_exhausted:"Limite individuale esaurito.",disabled_or_forbidden:"Servizio o utente disattivato.",daily_limit:"Limite giornaliero raggiunto."};
+    throw Error(messages[data.error]||ERROR_TEXT[data.error]||("Errore servizio ("+response.status+")."));
+   }
+   if(!Number.isSafeInteger(data.usage?.costNusd)||data.usage.costNusd<0)throw Error("Risposta non valida: controlla i consumi prima di riprovare.");
+   out.textContent=(data.status==="completed"&&typeof data.text==="string"&&data.text.trim()?"Risposta: "+data.text:"Risposta incompleta")+
+    " · Costo stimato: $ "+(data.usage.costNusd/1e9).toFixed(6)+" · Verifica la scheda Consumi.";
+  }catch(e){
+   if(n===serial&&!view.hidden)out.textContent=e.name==="AbortError"?"Connessione scaduta: verifica i consumi prima di riprovare.":(e.message||"Esito incerto: verifica i consumi.");
+  }finally{clearTimeout(timeout);if(n===serial){controller=null;setBusy(false);}}
  });
  $("ai-settings-form").addEventListener("submit",e=>{
   e.preventDefault();if(!config||busy)return;
