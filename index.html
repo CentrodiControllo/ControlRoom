@@ -18,6 +18,15 @@
     html.internal-app-open, body.internal-app-open { overflow:hidden; background:var(--internal-app-color) !important; color-scheme:var(--internal-app-scheme, dark); }
     body.internal-app-open::before { display:none !important; }
     body.internal-app-open > .shell { visibility:hidden; }
+    .overview-checklist{margin-top:5px;font-size:.78rem}
+    .overview-checklist summary{cursor:pointer;font-weight:650;line-height:1.6}
+    .overview-checklist-phases{display:grid;gap:4px;padding-top:5px}
+    .overview-checklist-phase{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;padding:4px 0;border-top:1px solid rgba(127,127,127,.23)}
+    .overview-checklist-phase .phase-label{min-width:0;flex:1;overflow-wrap:anywhere}
+    .overview-checklist-phase .phase-status{flex:none;font-size:.69rem;color:var(--muted)}
+    .overview-checklist-phase.phase-done .phase-label{text-decoration:line-through;color:var(--muted)}
+    .overview-checklist-phase.phase-done .phase-status{font-weight:700}
+    .overview-checklist-phase.phase-doing .phase-status{font-weight:700}
   </style>
 </head>
 <body>
@@ -311,7 +320,7 @@
         clearTimeout(timer);
         showFailure("Firebase non è raggiungibile. Controlla la connessione e premi Riprova.");
       });
-      import("./controlroom.js?v=15").catch(() => {
+      import("./controlroom.js?v=16").catch(() => {
         clearTimeout(timer);
         showFailure("ControlRoom non si è caricata correttamente. Premi Riprova.");
       });
