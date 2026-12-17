@@ -66,7 +66,7 @@ function overview(todo, cases, links) {
       const next = phases.find(item=>item.status==="doing") || phases.find(item=>item.status==="todo");
       return {title:task.title,label:project?.name||sourceNames.todo,color:project?.color,
         status:task.status, ...(phases.length ? {
-          checklist:{completed,total:phases.length},
+          checklist:{completed,total:phases.length,phases:phases.map(item=>({title:item.title,status:item.status}))},
           details:next ? (next.status==="doing"?"In corso: ":"Prossima fase: ")+next.title : "",
           taskId:text(task.id)
         } : {})};
@@ -111,6 +111,7 @@ function visibleDate(value) {
     .format(new Date(value+"T12:00:00Z"));
 }
 
+const openChecklists = new Set();
 function renderPanel(key, rows, dependencies, emptyText) {
   const list = $(key+"-list");
   list.replaceChildren();
@@ -160,6 +161,35 @@ function renderPanel(key, rows, dependencies, emptyText) {
       const caption=document.createElement("span");
       caption.textContent=completed+"/"+total+" · "+Math.round(completed/total*100)+"%";
       summary.append(progress,caption);row.append(summary);
+      const details=document.createElement("details");
+      details.className="overview-checklist";
+      details.open=openChecklists.has(entry.taskId);
+      const toggle=document.createElement("summary");
+      toggle.textContent=details.open?"Nascondi checklist":"Mostra checklist";
+      details.append(toggle);
+      const phases=document.createElement("div");
+      phases.className="overview-checklist-phases";
+      phases.setAttribute("role","list");
+      for(const phase of entry.checklist.phases) {
+        const item=document.createElement("div");
+        item.className="overview-checklist-phase phase-"+phase.status;
+        item.setAttribute("role","listitem");
+        const label=document.createElement("span");
+        label.className="phase-label";
+        label.textContent=phase.title;
+        const status=document.createElement("span");
+        status.className="phase-status";
+        status.textContent={todo:"Da fare",doing:"In corso",done:"✓ Fatto"}[phase.status];
+        item.append(label,status);
+        phases.append(item);
+      }
+      details.append(phases);
+      details.addEventListener("toggle",()=>{
+        if (!details.isConnected) return;
+        toggle.textContent=details.open?"Nascondi checklist":"Mostra checklist";
+        if(details.open)openChecklists.add(entry.taskId);else openChecklists.delete(entry.taskId);
+      });
+      row.append(details);
     }
     if (entry.date) {
       const date = document.createElement("time");
