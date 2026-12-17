@@ -61,8 +61,15 @@ function overview(todo, cases, links) {
     .sort((a,b) => statuses.indexOf(a.status)-statuses.indexOf(b.status))
     .map(task => {
       const project = projects.get(task.projectId);
+      const phases = array(task.checklist).filter(item=>text(item.id)&&text(item.title).trim()&&["todo","doing","done"].includes(item.status));
+      const completed = phases.filter(item=>item.status==="done").length;
+      const next = phases.find(item=>item.status==="doing") || phases.find(item=>item.status==="todo");
       return {title:task.title,label:project?.name||sourceNames.todo,color:project?.color,
-        status:task.status};
+        status:task.status, ...(phases.length ? {
+          checklist:{completed,total:phases.length},
+          details:next ? (next.status==="doing"?"In corso: ":"Prossima fase: ")+next.title : "",
+          taskId:text(task.id)
+        } : {})};
     });
   const items = cases.filter(item => item.status !== "Chiuso")
     .sort((a,b) => (b.priority === "Alta")-(a.priority === "Alta") || text(b.date).localeCompare(text(a.date)))
@@ -132,8 +139,28 @@ function renderPanel(key, rows, dependencies, emptyText) {
       row.append(badge);
     }
     const title = document.createElement("strong");
-    title.textContent = entry.title;
+    if (entry.checklist && entry.taskId && !document.body.hasAttribute("data-preview")) {
+      const link=document.createElement("a");
+      const url=new URL(appUrls.todo);
+      url.searchParams.set("task",entry.taskId);
+      link.href=url.href;
+      link.textContent=entry.title;
+      link.style.color="inherit";
+      title.append(link);
+    } else title.textContent = entry.title;
     row.append(title);
+    if (entry.checklist) {
+      const {completed,total}=entry.checklist;
+      const summary=document.createElement("div");
+      summary.className="meta";
+      summary.style.cssText="display:flex;align-items:center;gap:6px;flex-wrap:wrap";
+      const progress=document.createElement("progress");
+      progress.max=total;progress.value=completed;progress.setAttribute("aria-label","Fasi completate");
+      progress.style.cssText="flex:1;min-width:40px;height:7px;accent-color:#27894e";
+      const caption=document.createElement("span");
+      caption.textContent=completed+"/"+total+" · "+Math.round(completed/total*100)+"%";
+      summary.append(progress,caption);row.append(summary);
+    }
     if (entry.date) {
       const date = document.createElement("time");
       date.className = "date"+(entry.date<today?" overdue":"");
