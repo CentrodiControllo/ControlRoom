@@ -265,7 +265,7 @@ async function startControlRoom() {
     stopReading();
     const allowed = user?.uid === allowedUser;
     $("dashboard").hidden = !allowed;
-    setAiAccess(allowed);
+    setAiAccess(allowed, user);
     $("logout").hidden = !user;
     login.hidden = Boolean(user);
     $("account-status").textContent = allowed ? "Accesso effettuato · "+(user.email || "Account Firebase")
@@ -488,20 +488,109 @@ function initGlass() {
 }
 
 // The panel is informational until an authenticated backend is configured.
-function setAiAccess(allowed) {
-  $("ai-open").hidden = !allowed;
-  if (!allowed && $("ai-dialog").open) $("ai-dialog").close();
+const AI_URL="https://controlroom-ai.pasquale-lmpsrl.workers.dev/v1/admin/usage";
+const AI_APPS={fitness:"Fitness Room",library:"Quality Library","problem-solving":"Problem Solving"};
+const aiMonthNow=()=>new Date().toISOString().slice(0,7);
+let aiUser=null,aiGeneration=0,aiAbort=null;
+const aiNumber=n=>Number.isSafeInteger(n)&&n>=0;
+const aiCount=n=>new Intl.NumberFormat("it-IT").format(n);
+const aiUsd=n=>new Intl.NumberFormat("it-IT",{style:"currency",currency:"USD",minimumFractionDigits:2,maximumFractionDigits:6}).format(n/1e9);
+const aiEuro=n=>new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(n/100);
+function aiRows(id,rows,empty,cols){
+  const body=$(id);
+  body.replaceChildren();
+  if(!rows.length){
+    const row=document.createElement("tr"),cell=document.createElement("td");
+    cell.colSpan=cols;cell.style.textAlign="left";cell.textContent=empty;row.append(cell);body.append(row);return;
+  }
+  for(const values of rows){
+    const row=document.createElement("tr");
+    for(const value of values){const cell=document.createElement("td");cell.textContent=String(value);row.append(cell);}
+    body.append(row);
+  }
 }
-function initAiPanel() {
-  const button = $("ai-open"), modal = $("ai-dialog");
-  button.addEventListener("click", () => {
-    if (button.hidden || modal.open) return;
-    $("ai-period").textContent = new Intl.DateTimeFormat("it-IT",{
-      timeZone:"Europe/Rome",month:"long",year:"numeric"
-    }).format(new Date());
-    modal.showModal();
+function aiClear(message){
+  for(const id of ["ai-planned","ai-spent","ai-remaining","ai-requests"])$(id).textContent="—";
+  for(const id of ["ai-budget-caption","ai-pending","ai-remaining-caption","ai-tokens","ai-meter-text"])$(id).textContent=message;
+  $("ai-meter-fill").style.width="0%";
+  for(const [id,n] of [["ai-users-body",3],["ai-apps-body",3],["ai-models-body",5],["ai-days-body",3]])aiRows(id,[],message,n);
+}
+function aiValidate(data,month){
+  const stat=x=>x&&["requests","input_tokens","output_tokens","spent_nusd","pending_nusd"].every(k=>aiNumber(x[k]));
+  if(!data||data.month!==month||data.currency!=="USD"||data.unit!=="nanodollar"||!data.settings||
+    ![0,1].includes(data.settings.enabled)||!aiNumber(data.settings.budget_nusd)||!aiNumber(data.settings.planned_eur_cents)||
+    !stat(data.total)||!aiNumber(data.total.carried_pending_nusd)||
+    !["users","apps","models","days"].every(k=>Array.isArray(data[k])&&data[k].every(stat)))throw Error("invalid_data");
+}
+function aiRender(data,month){
+  const s=data.settings,t=data.total,current=month===aiMonthNow();
+  const reserved=t.pending_nusd+t.carried_pending_nusd,used=t.spent_nusd+reserved;
+  $("ai-state").textContent=s.enabled===0?"Database collegato · IA disattivata":"Database collegato · budget abilitato";
+  $("ai-note").textContent="Consumi registrati dal servizio centrale. I costi sono stime in USD, non una fattura. La soglia in euro è il budget previsto; il limite effettivo in dollari va configurato separatamente.";
+  $("ai-planned").textContent=aiEuro(s.planned_eur_cents);
+  $("ai-budget-caption").textContent="Limite attuale: "+aiUsd(s.budget_nusd);
+  $("ai-spent").textContent=aiUsd(t.spent_nusd);
+  $("ai-pending").textContent="Riserve pendenti: "+aiUsd(reserved);
+  $("ai-remaining").textContent=current?aiUsd(Math.max(0,s.budget_nusd-used)):"—";
+  $("ai-remaining-caption").textContent=current?(s.budget_nusd?"Al netto delle riserve":"Limite non configurato"):"Solo mese corrente";
+  $("ai-requests").textContent=aiCount(t.requests);
+  $("ai-tokens").textContent=aiCount(t.input_tokens)+" input · "+aiCount(t.output_tokens)+" output";
+  const percent=current&&s.budget_nusd?used/s.budget_nusd*100:null;
+  $("ai-meter-fill").style.width=percent===null?"0%":Math.min(100,percent)+"%";
+  $("ai-meter-fill").style.background=percent>=100?"#c54747":percent>=80?"#c38430":percent>=60?"#ba9b2e":"var(--accent)";
+  $("ai-meter-text").textContent=percent===null?"Percentuale non disponibile":percent.toLocaleString("it-IT",{maximumFractionDigits:1})+"% del limite USD, incluse le riserve";
+  const short=(name,x)=>[name,aiCount(x.requests),aiUsd(x.spent_nusd)];
+  aiRows("ai-users-body",data.users.map(x=>short(x.label||x.id,x)),"Nessun consumo registrato",3);
+  const apps=Object.entries(AI_APPS).map(([id,name])=>{
+    const row=data.apps.find(a=>a.app===id);return row?short(name,row):[name,"0",aiUsd(0)];
   });
-  $("ai-close").addEventListener("click", () => modal.close());
+  aiRows("ai-apps-body",apps,"Nessuna applicazione",3);
+  aiRows("ai-models-body",data.models.map(x=>[x.model,aiCount(x.requests),aiCount(x.input_tokens),aiCount(x.output_tokens),aiUsd(x.spent_nusd)]),"Nessun consumo per modello",5);
+  aiRows("ai-days-body",data.days.map(x=>short(x.day,x)),"Nessun consumo nel periodo",3);
+}
+async function loadAiUsage(){
+  if(!aiUser||!$("ai-dialog").open)return;
+  const month=$("ai-month").value;
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month>aiMonthNow())return;
+  const generation=++aiGeneration,user=aiUser;
+  aiAbort?.abort();const controller=new AbortController();aiAbort=controller;
+  const timeout=setTimeout(()=>controller.abort(),15000);
+  $("ai-refresh").disabled=true;
+  $("ai-period").textContent=month+" · UTC";
+  $("ai-state").textContent="Caricamento consumi…";$("ai-note").textContent="Connessione protetta in corso.";aiClear("Caricamento…");
+  try{
+    const token=await user.getIdToken();
+    if(generation!==aiGeneration)return;
+    const r=await fetch(AI_URL+"?month="+encodeURIComponent(month),{headers:{Authorization:"Bearer "+token},signal:controller.signal,cache:"no-store"});
+    if(!r.ok)throw Error(r.status===401?"Sessione non verificata.":r.status===403?"Account non autorizzato nel servizio IA.":"Servizio o database non disponibile.");
+    const data=await r.json();aiValidate(data,month);
+    if(generation===aiGeneration&&aiUser===user&&$("ai-dialog").open)aiRender(data,month);
+  }catch(e){
+    if(generation!==aiGeneration)return;
+    $("ai-state").textContent="Consumi non disponibili";
+    $("ai-note").textContent=e.name==="AbortError"?"Connessione scaduta. Riprova.":e.message==="invalid_data"?"Risposta del servizio non valida.":(["Sessione non verificata.","Account non autorizzato nel servizio IA.","Servizio o database non disponibile."].includes(e.message)?e.message:"Connessione non riuscita. Premi Aggiorna.");
+    aiClear("Dato non disponibile");
+  }finally{clearTimeout(timeout);if(generation===aiGeneration){$("ai-refresh").disabled=false;aiAbort=null;}}
+}
+function setAiAccess(allowed,user=null){
+  aiGeneration++;aiAbort?.abort();aiAbort=null;aiUser=allowed?user:null;
+  $("ai-open").hidden=!allowed;$("ai-refresh").disabled=false;
+  if(!allowed&&$("ai-dialog").open)$("ai-dialog").close();
+  if(!allowed)aiClear("Accesso richiesto");
+}
+function initAiPanel(){
+  const button=$("ai-open"),modal=$("ai-dialog");
+  button.addEventListener("click",()=>{
+    if(button.hidden||modal.open)return;
+    $("ai-month").max=aiMonthNow();$("ai-month").value=aiMonthNow();
+    modal.showModal();
+    if(aiUser)loadAiUsage();
+    else {$("ai-state").textContent="Anteprima";$("ai-note").textContent="Nessun collegamento durante l'anteprima.";aiClear("Non disponibile");}
+  });
+  $("ai-close").addEventListener("click",()=>modal.close());
+  $("ai-refresh").addEventListener("click",loadAiUsage);
+  $("ai-month").addEventListener("change",loadAiUsage);
+  modal.addEventListener("close",()=>{aiGeneration++;aiAbort?.abort();aiAbort=null;$("ai-refresh").disabled=false;aiClear("Dato non disponibile");});
 }
 initAiPanel();
 initAppearance();
