@@ -70,6 +70,22 @@
     .ai-detail .ai-table td:first-child{width:45%}
     @media(max-width:650px){.ai-kpis,.ai-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ai-grid>.ai-block{grid-column:1/-1}.ai-tile{padding:12px}}
     @media(max-width:350px){.ai-kpis{grid-template-columns:1fr}}
+
+    .ai-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+    .ai-tabs button[aria-pressed=true]{background:var(--accent);color:var(--panel);border-color:var(--accent)}
+    .ai-admin-section{margin:0 0 12px}
+    .ai-admin-section form{display:grid;gap:10px}
+    .ai-admin-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .ai-admin-fields label{display:grid;gap:4px;min-width:0;font-size:.86rem}
+    .ai-admin-fields :is(input,select){width:100%;min-width:0;max-width:100%}
+    .ai-check{display:flex;gap:8px;align-items:center;font-size:.9rem}
+    .ai-check input{width:auto;min-width:0}
+    .ai-admin-list{display:grid;gap:7px;margin:6px 0 14px}
+    .ai-admin-item{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:7px 0;overflow-wrap:anywhere}
+    .ai-admin-item>div{flex:1;min-width:0}
+    .ai-admin-item small{display:block;color:var(--muted)}
+    .ai-admin-actions{display:flex;gap:8px;flex-wrap:wrap}
+    @media(max-width:540px){.ai-admin-fields{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
@@ -265,6 +281,11 @@
     </div>
     <p class="ai-state" id="ai-state" role="status">Connessione al servizio IA…</p>
     <p class="ai-note" id="ai-note">Attendi il caricamento dei consumi.</p>
+    <div class="ai-tabs" role="group" aria-label="Sezioni Gestione IA">
+      <button id="ai-tab-usage" type="button" aria-pressed="true">Consumi</button>
+      <button id="ai-tab-admin" type="button" aria-pressed="false">Impostazioni IA</button>
+    </div>
+    <div id="ai-usage-view">
     <div class="ai-head" style="align-items:center">
       <label>Mese (UTC) <input type="month" id="ai-month" aria-label="Mese dei consumi"></label>
       <button id="ai-refresh" type="button">Aggiorna</button>
@@ -295,6 +316,57 @@
         <div class="ai-table-wrap"><table class="ai-table"><thead><tr><th scope="col">Modello</th><th scope="col">Richieste</th><th scope="col">Token input</th><th scope="col">Token output</th><th scope="col">Costo</th></tr></thead><tbody id="ai-models-body"><tr><td colspan="5" style="text-align:left">In attesa dei dati</td></tr></tbody></table></div>
       </section>
       <section class="ai-block ai-detail" aria-labelledby="ai-history-title"><h3 id="ai-history-title">Storico consumi</h3><div class="ai-table-wrap"><table class="ai-table"><thead><tr><th scope="col">Giorno UTC</th><th scope="col">Richieste</th><th scope="col">Costo stimato</th></tr></thead><tbody id="ai-days-body"><tr><td colspan="3" style="text-align:left">In attesa dei dati</td></tr></tbody></table></div></section>
+    </div>
+    </div>
+    <div id="ai-admin-view" hidden>
+      <p class="ai-note" id="ai-admin-status" role="status">Caricamento configurazione…</p>
+      <div id="ai-admin-content" hidden>
+        <section class="ai-block ai-admin-section" aria-labelledby="ai-settings-title">
+          <h3 id="ai-settings-title">Budget e servizio</h3>
+          <form id="ai-settings-form">
+            <div class="ai-admin-fields">
+              <label>Budget previsto (€)<input id="ai-admin-eur" type="number" min="0" max="1000" step="0.01" required></label>
+              <label>Limite operativo (USD)<input id="ai-admin-usd" type="number" min="0" max="1000" step="0.01" required></label>
+            </div>
+            <label class="ai-check"><input id="ai-admin-enabled" type="checkbox"> Abilita nuove richieste IA</label>
+            <p class="ai-empty" id="ai-runtime-status"></p>
+            <p class="ai-empty">Il limite in USD è applicato dal servizio; scegli una soglia prudente che tenga conto di cambio, imposte e credito disponibile. Il budget in euro è un obiettivo, non una conversione automatica.</p>
+            <button type="submit" class="primary">Salva budget</button>
+          </form>
+        </section>
+        <section class="ai-block ai-admin-section" aria-labelledby="ai-app-control-title">
+          <h3 id="ai-app-control-title">Applicazioni abilitate</h3>
+          <div id="ai-app-controls" class="ai-admin-list"></div>
+        </section>
+        <section class="ai-block ai-admin-section" aria-labelledby="ai-people-title">
+          <h3 id="ai-people-title">Utenti e limiti individuali</h3>
+          <div id="ai-people-controls" class="ai-admin-list"></div>
+          <form id="ai-person-form">
+            <h4 id="ai-person-heading">Aggiungi utente</h4>
+            <div class="ai-admin-fields">
+              <label>Nome<input id="ai-person-label" maxlength="60" placeholder="Es. Pasquale" required></label>
+              <label>Limite mensile USD (facoltativo)<input id="ai-person-limit" type="number" min="0" max="1000" step="0.01" placeholder="Nessun limite individuale"></label>
+            </div>
+            <label class="ai-check"><input type="checkbox" id="ai-person-enabled"> Utente abilitato</label>
+            <div class="ai-admin-actions"><button type="submit" class="primary">Salva utente</button><button type="button" id="ai-person-reset">Nuovo utente</button></div>
+          </form>
+        </section>
+        <section class="ai-block ai-admin-section" aria-labelledby="ai-perm-title">
+          <h3 id="ai-perm-title">Autorizzazioni e modelli IA</h3>
+          <div id="ai-permission-controls" class="ai-admin-list"></div>
+          <form id="ai-permission-form">
+            <div class="ai-admin-fields">
+              <label>Utente<select id="ai-perm-person" required></select></label>
+              <label>Applicazione<select id="ai-perm-app" required></select></label>
+              <label>Identificativo Firebase (UID)<input id="ai-perm-uid" maxlength="128" autocomplete="off" required></label>
+              <label>Modello<select id="ai-perm-model" required></select></label>
+            </div>
+            <label class="ai-check"><input id="ai-perm-enabled" type="checkbox"> Autorizzazione attiva</label>
+            <p class="ai-empty">Usa il vero UID Firebase dell'utente per quella applicazione. Il nome o l'email da soli non autorizzano nessuno.</p>
+            <button type="submit" class="primary">Salva autorizzazione</button>
+          </form>
+        </section>
+      </div>
     </div>
   </dialog>
   <dialog id="appearance-dialog" aria-labelledby="appearance-heading">
@@ -408,7 +480,7 @@
         clearTimeout(timer);
         showFailure("Firebase non è raggiungibile. Controlla la connessione e premi Riprova.");
       });
-      import("./controlroom.js?v=18").catch(() => {
+      import("./controlroom.js?v=19").catch(() => {
         clearTimeout(timer);
         showFailure("ControlRoom non si è caricata correttamente. Premi Riprova.");
       });

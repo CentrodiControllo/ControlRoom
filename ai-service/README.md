@@ -21,6 +21,7 @@ Il server non salva testo delle richieste o risposte, credenziali, indirizzi ema
 ## API
 POST /v1/text: Bearer Firebase ID token, JSON {app,model,text,requestId}. app: fitness, library, problem-solving. requestId univoco e stabile per la singola operazione; non ripetere una richiesta con un nuovo ID se esito incerto. modello predefinito gpt-6-luna. Massimo 12.000 byte di testo, 1.200 token di risposta compreso ragionamento. Risposta: id, text, model, status, usage. Le app devono gestire service_not_configured, budget_exhausted, user_budget_exhausted, daily_limit, request_uncertain e duplicate_request senza bloccare le funzionalità normali.
 GET /v1/admin/usage?month=AAAA-MM: Bearer del progetto Control Room e UID amministratore; totali, persone, applicazioni, modelli e giornate del mese. Nessun dato di contenuto.
+GET /v1/admin/config e POST /v1/admin/config: stessa autenticazione amministrativa; lettura configurazione, azioni settings/person/app/permission. Importi operativi in centesimi USD, convertiti in nanodollari sul server. L'interruttore globale non è abilitabile finché il runtime OpenAI non è configurato. La app determina il progetto Firebase; non è possibile assegnare lo stesso UID della stessa app a persone diverse, anche su modelli diversi. Nessuna cancellazione dello storico.
 
 ## Budget e sicurezza
 Due interruttori: AI_LIVE=false e settings.enabled=0 all'inizio. Nessun utente, app o modello effettivamente autorizzato nel DB iniziale, budget operativo USD = 0. Budget EUR previsto = 5,00 €; NON è un limite applicato fino alla configurazione.
@@ -34,7 +35,10 @@ Limiti Cloudflare Free, CPU e D1 devono essere verificati nell'ambiente reale. S
 1. Creare un account Cloudflare Free, Worker e D1 separato senza piano a pagamento.
 2. Verificare che runtime, limiti CPU, certificati Google e transazioni D1 funzionino con richieste simulate; applicare lo schema solo al nuovo DB. Non distribuire in produzione finché i test non passano.
 3. L'UID amministratore (identificativo non segreto, già presente nel client Control Room) è impostato in ADMIN_UID_CONFIG nella configurazione Wrangler; il Worker verifica sempre progetto, firma e UID del token Firebase. Configurare chiave API dedicata come segreto OPENAI_API_KEY soltanto dopo approvazione del conto OpenAI e impostazione limiti; mai in GitHub o chat. Lasciare AI_LIVE=false.
-4. Implementare gestione amministrativa protetta e collegare GET usage alla dashboard; definire politica cambio/imposte e riconciliazione fattura.
+4. Gestione amministrativa protetta e collegamento GET usage alla dashboard implementati e testati in simulazione. Da collaudare i comandi amministrativi distribuiti e definire politica cambio/imposte e riconciliazione fattura.
 5. Autorizzare utenti e modelli in modo esplicito, approvare una prova minima a pagamento, poi abilitare il servizio.
 6. Integrare una app alla volta attraverso il client autenticato, senza modificare i dati esistenti. Fase immagini separata, non implementata.
 7. Collaudare CPU Free, isolamento tra gli account, identificativi simultanei, dati di billing e superamento del limite, da PC/mobile con i veri account.
+
+## Aggiornamento pannello amministrativo
+17/12/2026 — In Control Room: Gestione IA → Impostazioni IA. Budget previsto EUR e limite operativo USD, abilitazione globale sotto controllo del runtime, attivazione/revoca app e persone, limiti individuali, associazione UID Firebase per app e modello. L'UID deve provenire dall'account reale, non da un nome o email. Nessuna chiamata OpenAI da queste operazioni. Gli avvisi di consumo sono visuali nel pannello (60%, 80%, 100%); notifiche esterne non implementate. Il pannello non crea account Firebase e non modifica i dati delle app. Test locali SQLite e DOM simulato passati, non sostituiscono il collaudo live D1 e browser.

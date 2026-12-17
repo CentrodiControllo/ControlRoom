@@ -133,6 +133,70 @@ async function summarize(db,month){
   return {month,currency:'USD',unit:'nanodollar',settings,total:{...rows[0].results[0],carried_pending_nusd:carried.pending_nusd},
     users:rows[1].results,apps:rows[2].results,models:rows[3].results,days:rows[4].results};
 }
+// Administrator routes require the same verified Firebase identity as usage.
+function requireAdmin(identity,env){
+  if(!env.ADMIN_UID_CONFIG||identity.project!==ADMIN_PROJECT||identity.uid!==env.ADMIN_UID_CONFIG)throw error(403,'admin_only');
+}
+const runtimeReady=env=>env.AI_LIVE==='true'&&Boolean(env.OPENAI_API_KEY);
+const boolFlag=v=>{if(typeof v!=='boolean')throw error(400,'invalid_enabled');return v?1:0;};
+const cents=v=>{if(!safeInt(v)||v>100000)throw error(400,'invalid_budget');return v;};
+const nanoFromCents=v=>cents(v)*10000000;
+async function configSnapshot(env){
+  const db=env.DB;
+  const rows=await db.batch([
+    q(db,'SELECT enabled,budget_nusd,planned_eur_cents FROM settings WHERE id=1'),
+    q(db,'SELECT id,label,enabled,monthly_limit_nusd FROM people ORDER BY label,id'),
+    q(db,'SELECT id,enabled FROM apps ORDER BY id'),
+    q(db,'SELECT project,uid,app,model,person,enabled FROM permissions ORDER BY person,app,model,uid')
+  ]);
+  if(!rows[0].results[0])throw error(503,'ledger_unavailable');
+  return {settings:rows[0].results[0],people:rows[1].results,apps:rows[2].results,
+    permissions:rows[3].results,models:Object.keys(MODELS),runtimeConfigured:runtimeReady(env)};
+}
+async function configUpdate(env,body){
+  if(!body||typeof body!=='object'||Array.isArray(body))throw error(400,'invalid_config');
+  const db=env.DB;
+  if(body.action==='settings'){
+    const enabled=boolFlag(body.enabled),budget=nanoFromCents(body.budgetUsdCents),planned=cents(body.plannedEurCents);
+    // Saving a budget does not activate the provider. Enabling is impossible until
+    // the separate deployment switch/key is ready and a positive cap is set.
+    if(enabled&&(!runtimeReady(env)||budget===0||planned===0))throw error(409,'service_not_configured');
+    await q(db,'UPDATE settings SET enabled=?,budget_nusd=?,planned_eur_cents=? WHERE id=1',enabled,budget,planned).run();
+  }else if(body.action==='person'){
+    const id=body.id??crypto.randomUUID();
+    if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(id))throw error(400,'invalid_person');
+    const label=typeof body.label==='string'?body.label.trim():'';
+    if(!label||label.length>60)throw error(400,'invalid_label');
+    const limit=body.limitUsdCents===null?null:nanoFromCents(body.limitUsdCents);
+    const enabled=boolFlag(body.enabled);
+    if(body.id){
+      const r=await q(db,'UPDATE people SET label=?,enabled=?,monthly_limit_nusd=? WHERE id=?',label,enabled,limit,id).run();
+      if(r.meta?.changes!==1)throw error(404,'person_not_found');
+    }else{
+      await q(db,'INSERT INTO people(id,label,enabled,monthly_limit_nusd) VALUES(?,?,?,?)',id,label,enabled,limit).run();
+    }
+  }else if(body.action==='app'){
+    if(!Object.hasOwn(APPS,body.app))throw error(400,'invalid_app');
+    const r=await q(db,'UPDATE apps SET enabled=? WHERE id=?',boolFlag(body.enabled),body.app).run();
+    if(r.meta?.changes!==1)throw error(404,'app_not_found');
+  }else if(body.action==='permission'){
+    const {app,uid,model,person}=body;
+    if(!Object.hasOwn(APPS,app)||!Object.hasOwn(MODELS,model))throw error(400,'invalid_app_or_model');
+    if(typeof uid!=='string'||!uid||uid.length>128||uid!==uid.trim()||/\s/.test(uid))throw error(400,'invalid_uid');
+    if(typeof person!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(person))throw error(400,'invalid_person');
+    const enabled=boolFlag(body.enabled);
+    // Project is derived by the server, never trusted from the body. An
+    // existing binding cannot silently be moved to another person.
+    const r=await q(db,`INSERT INTO permissions(project,uid,app,model,person,enabled)
+      SELECT ?,?,?,?,?,? FROM people WHERE id=? AND NOT EXISTS(
+        SELECT 1 FROM permissions WHERE project=? AND uid=? AND app=? AND person<>?
+      )
+      ON CONFLICT(project,uid,app,model) DO UPDATE SET enabled=excluded.enabled WHERE permissions.person=excluded.person`,
+      APPS[app],uid,app,model,person,enabled,person,APPS[app],uid,app,person).run();
+    if(r.meta?.changes!==1)throw error(409,'permission_conflict_or_missing_person');
+  }else throw error(400,'invalid_action');
+  return configSnapshot(env);
+}
 export function createWorker({auth=verifyFirebase,fetcher=fetch}={}){
   return {async fetch(request,env){
     try{
@@ -142,15 +206,21 @@ export function createWorker({auth=verifyFirebase,fetcher=fetch}={}){
       if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{
         'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, POST, OPTIONS',
         'Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});
-      if(!['/v1/text','/v1/admin/usage'].includes(url.pathname))return json({error:'not_found'},404);
+      if(!['/v1/text','/v1/admin/usage','/v1/admin/config'].includes(url.pathname))return json({error:'not_found'},404);
       const token=request.headers.get('Authorization')?.match(/^Bearer ([A-Za-z0-9_.-]+)$/)?.[1];
       if(!token)throw error(401,'invalid_token');
       const identity=await auth(token);
       if(url.pathname==='/v1/admin/usage'&&request.method==='GET'){
-        if(!env.ADMIN_UID_CONFIG||identity.project!==ADMIN_PROJECT||identity.uid!==env.ADMIN_UID_CONFIG)throw error(403,'admin_only');
+        requireAdmin(identity,env);
         const month=url.searchParams.get('month')||statMonth();
         if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw error(400,'invalid_month');
         return json(await summarize(env.DB,month));
+      }
+      if(url.pathname==='/v1/admin/config'){
+        requireAdmin(identity,env);
+        if(request.method==='GET')return json(await configSnapshot(env));
+        if(request.method==='POST')return json(await configUpdate(env,await readBody(request)));
+        throw error(405,'method_not_allowed');
       }
       if(url.pathname!=='/v1/text'||request.method!=='POST')throw error(405,'method_not_allowed');
       // Both an explicit deployment switch and database enablement are required.

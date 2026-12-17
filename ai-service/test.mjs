@@ -74,3 +74,28 @@ const over=await reserve(db,u,normalize(data('test-request-over1'),u));
 db.raw.prepare("UPDATE requests SET actual_nusd=reserved_nusd+1,status='completed' WHERE id=?").run(over);
 assert.equal(db.raw.prepare('SELECT enabled FROM settings').get().enabled,0);
 console.log('PASS: ledger disabled by default, project/model checks, simultaneous budget reservation, duplicate, individual cap, JWT verification and forgery rejection, no paid calls when disabled, simulated accounting, admin-only stats, timeout hold, carryover, emergency stop.');
+
+// Admin configuration is separate from authentication and cannot activate a
+// provider that is not configured. Existing test data stays in memory.
+const adminReq=(body,who='admin')=>new Request('https://worker.invalid/v1/admin/config',{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+who,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+const adminEnv={...env,AI_LIVE:'false'};
+const change=async(body,who='admin')=>worker.fetch(adminReq(body,who),adminEnv);
+assert.equal((await change(undefined,'user')).status,403);
+assert.equal((await change({action:'settings',enabled:false,plannedEurCents:500,budgetUsdCents:400},'user')).status,403);
+assert.equal((await change({action:'settings',enabled:true,plannedEurCents:500,budgetUsdCents:400})).status,409);
+assert.equal((await change({action:'settings',enabled:false,plannedEurCents:500,budgetUsdCents:-1})).status,400);
+let rr=await change({action:'settings',enabled:false,plannedEurCents:500,budgetUsdCents:400});assert.equal(rr.status,200);
+let cfg=await rr.json();assert.equal(cfg.settings.budget_nusd,4000000000);assert.equal(cfg.settings.enabled,0);assert.equal(cfg.runtimeConfigured,false);
+rr=await change({action:'person',label:'Persona test',enabled:true,limitUsdCents:100});assert.equal(rr.status,200);
+cfg=await rr.json();const person=cfg.people.find(p=>p.label==='Persona test');assert.equal(person.monthly_limit_nusd,1000000000);
+rr=await change({action:'permission',app:'fitness',uid:'new-test-user',model:'gpt-6-luna',person:person.id,enabled:true});assert.equal(rr.status,200);
+cfg=await rr.json();assert.equal(cfg.permissions.find(p=>p.uid==='new-test-user').project,'fitnessroom-aae40');
+assert.equal((await change({action:'permission',app:'fitness',uid:'new-test-user',model:'gpt-6-luna',person:'p1',enabled:true})).status,409);
+assert.equal((await change({action:'permission',app:'fitness',uid:'new-test-user',model:'gpt-6.2-sol',person:'p1',enabled:true})).status,409);
+assert.equal((await change({action:'permission',app:'fitness',uid:'new-test-user',model:'arbitrary',person:person.id,enabled:true})).status,400);
+assert.equal((await change({action:'app',app:'fitness',enabled:false})).status,200);
+assert.equal((await change({action:'person',id:person.id,label:'Persona test',enabled:false,limitUsdCents:null})).status,200);
+rr=await change({action:'permission',app:'fitness',uid:'new-test-user',model:'gpt-6-luna',person:person.id,enabled:false});assert.equal(rr.status,200);
+cfg=await rr.json();assert.equal(cfg.permissions.find(p=>p.uid==='new-test-user').enabled,0);
+assert.equal(calls,1); // only the previous mocked text request, no admin provider calls
+console.log('PASS: administrator config, no-provider activation block, bounded budgets, person/app/model permissions, UID conflict, revocation, unauthorized writes denied.');
