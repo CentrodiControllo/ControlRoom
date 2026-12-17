@@ -265,6 +265,7 @@ async function startControlRoom() {
     stopReading();
     const allowed = user?.uid === allowedUser;
     $("dashboard").hidden = !allowed;
+    setAiAccess(allowed);
     $("logout").hidden = !user;
     login.hidden = Boolean(user);
     $("account-status").textContent = allowed ? "Accesso effettuato · "+(user.email || "Account Firebase")
@@ -293,6 +294,7 @@ async function startControlRoom() {
     watch("links",links,s => new Map(s.docs.map(doc => [doc.id,doc.data()])));
   }, () => {
     stopReading();
+    setAiAccess(false);
     $("dashboard").hidden = true;
     renderDashboard();
     $("retry-connection").hidden = false;
@@ -322,7 +324,7 @@ async function startControlRoom() {
 
 
 const appearanceKey = "controlroom_appearance_v1";
-const appLabels = {todo:"ToDo",cases:"Problem Solving",library:"Quality Library",finance:"FinanceRoom",fitness:"Fitness Room"};
+const appLabels = {todo:"ToDo",cases:"Problem Solving",library:"Quality Library",finance:"FinanceRoom",fitness:"Fitness Room",ai:"Gestione IA"};
 const appOrder = Object.keys(appLabels);
 const dashboardLabels = {
   dueTitle: ["due-title","Da seguire oggi"],
@@ -400,7 +402,7 @@ function initAppearance() {
     document.querySelectorAll("[data-app-label]").forEach(node => {
       const key = node.dataset.appLabel;
       const label = values[key];
-      const stacked = {cases:"Problem\nSolving",library:"Quality\nLibrary",finance:"Finance\nRoom",fitness:"Fitness\nRoom"};
+      const stacked = {cases:"Problem\nSolving",library:"Quality\nLibrary",finance:"Finance\nRoom",fitness:"Fitness\nRoom",ai:"Gestione\nIA"};
       node.textContent = node.closest(".app-tabs") && stacked[key] &&
         (label === appLabels[key] || (key === "finance" && label === "Finance Room")) ? stacked[key] : label;
     });
@@ -485,6 +487,23 @@ function initGlass() {
   observer.observe(header);
 }
 
+// The panel is informational until an authenticated backend is configured.
+function setAiAccess(allowed) {
+  $("ai-open").hidden = !allowed;
+  if (!allowed && $("ai-dialog").open) $("ai-dialog").close();
+}
+function initAiPanel() {
+  const button = $("ai-open"), modal = $("ai-dialog");
+  button.addEventListener("click", () => {
+    if (button.hidden || modal.open) return;
+    $("ai-period").textContent = new Intl.DateTimeFormat("it-IT",{
+      timeZone:"Europe/Rome",month:"long",year:"numeric"
+    }).format(new Date());
+    modal.showModal();
+  });
+  $("ai-close").addEventListener("click", () => modal.close());
+}
+initAiPanel();
 initAppearance();
 initGlass();
 if (document.body.hasAttribute("data-preview")) {
@@ -508,6 +527,7 @@ if (document.body.hasAttribute("data-preview")) {
   Object.keys(sources).forEach(name => { sources[name] = "ready"; });
   $("account-status").textContent = "Anteprima con dati di esempio";
   $("dashboard").hidden = false;
+  setAiAccess(true);
   renderDashboard();
 } else startControlRoom().catch(() => {
   window.dispatchEvent(new Event("controlroom-unavailable"));
