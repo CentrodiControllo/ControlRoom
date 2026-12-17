@@ -334,6 +334,12 @@
             <button type="submit" class="primary">Salva budget</button>
           </form>
         </section>
+        <section class="ai-block ai-admin-section" aria-labelledby="ai-test-title">
+          <h3 id="ai-test-title">Collaudo OpenAI</h3>
+          <p class="ai-empty">Invia una sola richiesta di prova a GPT-6 Luna, senza dati personali. Il costo viene incluso nel budget e nei consumi di ControlRoom.</p>
+          <button type="button" class="primary" id="ai-test-button">Esegui collaudo IA</button>
+          <p id="ai-test-result" class="ai-empty" role="status" aria-live="polite"></p>
+        </section>
         <section class="ai-block ai-admin-section" aria-labelledby="ai-app-control-title">
           <h3 id="ai-app-control-title">Applicazioni abilitate</h3>
           <div id="ai-app-controls" class="ai-admin-list"></div>
@@ -480,7 +486,7 @@
         clearTimeout(timer);
         showFailure("Firebase non è raggiungibile. Controlla la connessione e premi Riprova.");
       });
-      import("./controlroom.js?v=20").catch(() => {
+      import("./controlroom.js?v=21").catch(() => {
         clearTimeout(timer);
         showFailure("ControlRoom non si è caricata correttamente. Premi Riprova.");
       });
