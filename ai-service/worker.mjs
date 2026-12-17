@@ -1,0 +1,175 @@
+import {createPublicKey, verify} from 'node:crypto';
+
+// Only text, no hosted tools, image generation, audio, or arbitrary model IDs.
+// Published short-context standard rates checked 2026-12-17; cached discounts
+// intentionally not credited until independent billing reconciliation.
+export const MODELS = Object.freeze({
+  'gpt-6-luna': Object.freeze({input:100,output:500}),
+  'gpt-6.1-terra': Object.freeze({input:1000,output:5000}),
+  'gpt-6.2-sol': Object.freeze({input:2000,output:10000}),
+  'gpt-6.3-astra': Object.freeze({input:8000,output:40000})
+});
+const APPS=Object.freeze({
+  fitness:'fitnessroom-aae40',library:'qualitylibrary-d26fc',
+  'problem-solving':'centrodicontrollo-388ee'
+});
+const ADMIN_PROJECT='centrodicontrollo-388ee';
+const ORIGIN='https://centrodicontrollo.github.io';
+const CERTS='https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+const MAX_BODY=24000, MAX_TEXT_BYTES=12000, INPUT_RESERVE=32768, OUTPUT_MAX=1200;
+const encoder=new TextEncoder();
+const error=(status,code)=>Object.assign(new Error(code),{status,code});
+const json=(obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:{
+  'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',
+  'Access-Control-Allow-Origin':ORIGIN,'Vary':'Origin'
+}});
+const safeInt=n=>Number.isSafeInteger(n)&&n>=0;
+const statMonth=()=>new Date().toISOString().slice(0,7);
+let certCache={until:0,keys:{}};
+async function getCert(kid, fetcher=fetch){
+  if(Date.now()>=certCache.until){
+    const res=await fetcher(CERTS,{signal:AbortSignal.timeout(8000)});
+    if(!res.ok)throw error(503,'auth_unavailable');
+    const keys=await res.json();
+    const age=Number(res.headers.get('cache-control')?.match(/max-age=(\d+)/)?.[1]||0);
+    certCache={until:Date.now()+Math.min(age,3600)*1000,keys};
+  }
+  if(!Object.hasOwn(certCache.keys,kid))throw error(401,'invalid_token');
+  return createPublicKey(certCache.keys[kid]);
+}
+export async function verifyFirebase(token, getKey=getCert, now=Math.floor(Date.now()/1000)){
+  if(typeof token!=='string'||token.length>8192)throw error(401,'invalid_token');
+  const parts=token.split('.');
+  if(parts.length!==3||!parts.every(s=>/^[A-Za-z0-9_-]+$/.test(s)))throw error(401,'invalid_token');
+  let header,payload;
+  try {
+    header=JSON.parse(Buffer.from(parts[0],'base64url').toString('utf8'));
+    payload=JSON.parse(Buffer.from(parts[1],'base64url').toString('utf8'));
+  } catch {throw error(401,'invalid_token');}
+  if(!header||!payload||header.alg!=='RS256'||typeof header.kid!=='string'||!header.kid||header.kid.length>128||
+    !Object.values(APPS).includes(payload.aud)||payload.iss!=='https://securetoken.google.com/'+payload.aud||
+    typeof payload.sub!=='string'||!payload.sub||payload.sub.length>128||
+    !safeInt(payload.exp)||payload.exp<=now||!safeInt(payload.iat)||payload.iat>now||
+    !safeInt(payload.auth_time)||payload.auth_time>now||payload.auth_time>payload.iat)
+    throw error(401,'invalid_token');
+  const key=await getKey(header.kid);
+  if(!verify('RSA-SHA256',Buffer.from(parts[0]+'.'+parts[1]),key,Buffer.from(parts[2],'base64url')))
+    throw error(401,'invalid_token');
+  return {project:payload.aud,uid:payload.sub};
+}
+export function normalize(body,identity){
+  if(!body||typeof body!=='object'||!Object.hasOwn(APPS,body.app)||APPS[body.app]!==identity.project)
+    throw error(403,'app_forbidden');
+  const model=body.model??'gpt-6-luna';
+  if(!Object.hasOwn(MODELS,model))throw error(400,'model_not_supported');
+  if(typeof body.text!=='string'||!body.text.trim()||encoder.encode(body.text).length>MAX_TEXT_BYTES)
+    throw error(400,'invalid_text');
+  if(typeof body.requestId!=='string'||!/^[a-zA-Z0-9_-]{16,80}$/.test(body.requestId))
+    throw error(400,'invalid_request_id');
+  // Large conservative input reservation, not a tokenizer guarantee.
+  const rate=MODELS[model];
+  return {app:body.app,model,text:body.text,requestKey:body.requestId,
+    reserved:INPUT_RESERVE*rate.input+OUTPUT_MAX*rate.output};
+}
+const q=(db,sql,...args)=>db.prepare(sql).bind(...args);
+export async function reserve(db,identity,input,month=statMonth()){
+  const id=crypto.randomUUID();
+  try{
+    const row=await q(db,`INSERT INTO requests(id,project,uid,person,app,model,month,created_at,request_key,reserved_nusd,status)
+      SELECT ?,p.project,p.uid,p.person,p.app,p.model,?,?,?,?,'reserved'
+      FROM permissions p WHERE p.project=? AND p.uid=? AND p.app=? AND p.model=?
+      RETURNING id`,id,month,new Date().toISOString(),input.requestKey,input.reserved,
+      identity.project,identity.uid,input.app,input.model).first();
+    if(!row)throw error(403,'disabled_or_forbidden');
+    return id;
+  }catch(e){
+    if(e.status)throw e;
+    if(/budget_exhausted/.test(e.message))throw error(429,e.message.includes('user_budget_exhausted')?'user_budget_exhausted':'budget_exhausted');
+    if(/daily_limit/.test(e.message))throw error(429,'daily_limit');
+    if(/disabled_or_forbidden/.test(e.message))throw error(403,'disabled_or_forbidden');
+    if(/UNIQUE constraint failed.*requests\.project/.test(e.message))throw error(409,'duplicate_request');
+    throw error(503,'ledger_unavailable');
+  }
+}
+async function callOpenAI(key,input,fetcher){
+  const res=await fetcher('https://api.openai.com/v1/responses',{
+    method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+    body:JSON.stringify({model:input.model,input:input.text,store:false,
+      reasoning:{effort:'low'},max_output_tokens:OUTPUT_MAX,truncation:'disabled',tools:[]}),
+    signal:AbortSignal.timeout(45000)
+  });
+  if(!res.ok)throw error(502,'provider_unavailable');
+  const data=await res.json();
+  const a=data.usage?.input_tokens,b=data.usage?.output_tokens;
+  if(!safeInt(a)||!safeInt(b)||a>2000000||b>2000000)throw error(502,'usage_unavailable');
+  const rate=MODELS[input.model],cost=a*rate.input+b*rate.output;
+  const text=(Array.isArray(data.output)?data.output:[]).filter(o=>o.type==='message')
+    .flatMap(o=>Array.isArray(o.content)?o.content:[]).filter(c=>c.type==='output_text'&&typeof c.text==='string')
+    .map(c=>c.text).join('\n');
+  return {inputTokens:a,outputTokens:b,cost,text,status:data.status};
+}
+async function readBody(request){
+  const reader=request.body?.getReader();
+  if(!reader)throw error(400,'invalid_json');
+  const chunks=[];let n=0;
+  try {
+    while(true){const {done,value}=await reader.read();if(done)break;n+=value.length;
+      if(n>MAX_BODY){await reader.cancel();throw error(413,'request_too_large');}chunks.push(value);}
+  } finally {reader.releaseLock();}
+  const bytes=new Uint8Array(n);let pos=0;for(const c of chunks){bytes.set(c,pos);pos+=c.length;}
+  try{return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}
+  catch{throw error(400,'invalid_json');}
+}
+async function summarize(db,month){
+  const settings=await q(db,'SELECT enabled,budget_nusd,planned_eur_cents FROM settings WHERE id=1').first();
+  const stats='COUNT(*) AS requests, COALESCE(SUM(input_tokens),0) AS input_tokens, COALESCE(SUM(output_tokens),0) AS output_tokens, COALESCE(SUM(actual_nusd),0) AS spent_nusd, COALESCE(SUM(CASE WHEN actual_nusd IS NULL THEN reserved_nusd ELSE 0 END),0) AS pending_nusd';
+  const sqls=[`SELECT ${stats} FROM requests WHERE month=?`,
+    `SELECT p.id,p.label,${stats} FROM requests r JOIN people p ON p.id=r.person WHERE month=? GROUP BY p.id,p.label`,
+    `SELECT app,${stats} FROM requests WHERE month=? GROUP BY app`,
+    `SELECT model,${stats} FROM requests WHERE month=? GROUP BY model`,
+    `SELECT substr(created_at,1,10) AS day,${stats} FROM requests WHERE month=? GROUP BY day ORDER BY day`];
+  const rows=await db.batch(sqls.map(s=>q(db,s,month)));
+  const carried=await q(db,'SELECT COALESCE(SUM(reserved_nusd),0) AS pending_nusd FROM requests WHERE month<? AND actual_nusd IS NULL',month).first();
+  return {month,currency:'USD',unit:'nanodollar',settings,total:{...rows[0].results[0],carried_pending_nusd:carried.pending_nusd},
+    users:rows[1].results,apps:rows[2].results,models:rows[3].results,days:rows[4].results};
+}
+export function createWorker({auth=verifyFirebase,fetcher=fetch}={}){
+  return {async fetch(request,env){
+    try{
+      const url=new URL(request.url);
+      if(request.headers.get('Origin')&&request.headers.get('Origin')!==ORIGIN)
+        return json({error:'origin_forbidden'},403);
+      if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{
+        'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, POST, OPTIONS',
+        'Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});
+      if(!['/v1/text','/v1/admin/usage'].includes(url.pathname))return json({error:'not_found'},404);
+      const token=request.headers.get('Authorization')?.match(/^Bearer ([A-Za-z0-9_.-]+)$/)?.[1];
+      if(!token)throw error(401,'invalid_token');
+      const identity=await auth(token);
+      if(url.pathname==='/v1/admin/usage'&&request.method==='GET'){
+        if(!env.ADMIN_UID||identity.project!==ADMIN_PROJECT||identity.uid!==env.ADMIN_UID)throw error(403,'admin_only');
+        const month=url.searchParams.get('month')||statMonth();
+        if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw error(400,'invalid_month');
+        return json(await summarize(env.DB,month));
+      }
+      if(url.pathname!=='/v1/text'||request.method!=='POST')throw error(405,'method_not_allowed');
+      // Both an explicit deployment switch and database enablement are required.
+      if(env.AI_LIVE!=='true'||!env.OPENAI_API_KEY)throw error(503,'service_not_configured');
+      const input=normalize(await readBody(request),identity);
+      const id=await reserve(env.DB,identity,input);
+      try{
+        const result=await callOpenAI(env.OPENAI_API_KEY,input,fetcher);
+        const saved=await q(env.DB,`UPDATE requests SET actual_nusd=?,input_tokens=?,output_tokens=?,status='completed'
+          WHERE id=? AND status='reserved'`,result.cost,result.inputTokens,result.outputTokens,id).run();
+        if(saved.meta?.changes!==1)throw error(503,'ledger_unavailable');
+        return json({id,text:result.text,model:input.model,status:result.status,
+          usage:{inputTokens:result.inputTokens,outputTokens:result.outputTokens,costNusd:result.cost}});
+      }catch{
+        // Never retry an ambiguous provider call or release its reservation automatically.
+        try{await q(env.DB,"UPDATE requests SET status='uncertain' WHERE id=? AND status='reserved'",id).run();}catch{}
+        throw error(502,'request_uncertain');
+      }
+    }catch(e){return json({error:e.code||'service_unavailable'},e.status||503);}
+  }};
+}
+export default createWorker();
