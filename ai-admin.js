@@ -18,9 +18,10 @@ function options(el,values,selected){
 function item(container,title,detail,actions){
  const row=document.createElement("div");row.className="ai-admin-item";
  const desc=document.createElement("div"),name=document.createElement("strong"),small=document.createElement("small");
- name.textContent=title;small.textContent=detail;desc.append(name,small);row.append(desc);
+ desc.className="ai-item-description";name.textContent=title;small.textContent=detail;desc.append(name,small);row.append(desc);
+ const group=document.createElement("div");group.className="ai-item-actions";row.append(group);
  for(const [label,fn] of actions){
-  const button=document.createElement("button");button.type="button";button.textContent=label;button.addEventListener("click",fn);row.append(button);
+  const button=document.createElement("button");button.type="button";button.textContent=label;button.addEventListener("click",fn);group.append(button);
  }
  container.append(row);
 }
@@ -105,6 +106,7 @@ export function initAiAdmin({getUser,onUsage}){
  }
  const save=body=>request(body);
  function reset(){
+  $("ai-scroll").scrollTop=0;
   serial++;controller?.abort();controller=null;busy=false;config=null;
   content.hidden=true;view.hidden=true;$("ai-usage-view").hidden=false;
   $("ai-note").hidden=false;
@@ -164,4 +166,5 @@ export function initAiAdmin({getUser,onUsage}){
  });
  return {reset};
 }
+
 

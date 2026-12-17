@@ -1,0 +1,23 @@
+name: Verify AI panel responsive layout
+on:
+  push:
+    branches:
+      - 'fix/ai-layout-20261217'
+    paths:
+      - 'index.html'
+      - 'ai-admin.js'
+      - 'controlroom.js'
+      - 'tests/ai-layout.py'
+      - '.github/workflows/ai-layout-check.yml'
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: python tests/ai-layout.py

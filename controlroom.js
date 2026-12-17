@@ -1,4 +1,4 @@
-import {initAiAdmin} from "./ai-admin.js?v=4";
+import {initAiAdmin} from "./ai-admin.js?v=5";
 
 const $ = id => document.getElementById(id);
 const statusNames = {todo:"Da fare", doing:"In corso", test:"In test", done:"Fatto"};
@@ -624,4 +624,5 @@ if (document.body.hasAttribute("data-preview")) {
 } else startControlRoom().catch(() => {
   window.dispatchEvent(new Event("controlroom-unavailable"));
 });
+
 
