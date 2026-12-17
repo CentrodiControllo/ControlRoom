@@ -1,0 +1,16 @@
+{
+  "name": "controlroom-ai",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "vars": {
+    "AI_LIVE": "false"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "controlroom-ai",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+    }
+  ]
+}
