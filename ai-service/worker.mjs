@@ -147,7 +147,7 @@ export function createWorker({auth=verifyFirebase,fetcher=fetch}={}){
       if(!token)throw error(401,'invalid_token');
       const identity=await auth(token);
       if(url.pathname==='/v1/admin/usage'&&request.method==='GET'){
-        if(!env.ADMIN_UID||identity.project!==ADMIN_PROJECT||identity.uid!==env.ADMIN_UID)throw error(403,'admin_only');
+        if(!env.ADMIN_UID_CONFIG||identity.project!==ADMIN_PROJECT||identity.uid!==env.ADMIN_UID_CONFIG)throw error(403,'admin_only');
         const month=url.searchParams.get('month')||statMonth();
         if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw error(400,'invalid_month');
         return json(await summarize(env.DB,month));
