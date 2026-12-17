@@ -134,3 +134,32 @@ assert.equal((await worker.fetch(smoke('smoke-request-0002'),env)).status,403);
 assert.equal(calls,2);
 assert.throws(()=>normalize({...data(),app:'controlroom-test'},u),e=>e.code==='app_forbidden');
 console.log('PASS: administrator smoke test, fixed app/account ledger, global and person block, duplicate and direct-app rejection; no real calls.');
+
+
+// Fitness Rosy is a separate project, not a bypass of Fitness Room permissions.
+const rosy={project:'fitnessrosy-f68cc',uid:'rosy-test'};
+assert.deepEqual(await verifyFirebase(token({...claims,aud:rosy.project,iss:'https://securetoken.google.com/'+rosy.project,sub:rosy.uid}),async()=>publicKey,now),rosy);
+assert.throws(()=>normalize(data('test-rosy-00000001','fitness'),rosy),e=>e.code==='app_forbidden');
+assert.throws(()=>normalize(data('test-rosy-00000001','fitness-rosy'),u),e=>e.code==='app_forbidden');
+const rosyInput=normalize(data('test-rosy-00000001','fitness-rosy'),rosy);
+db.raw.exec("DELETE FROM apps WHERE id='fitness-rosy'");
+assert.equal((await change(undefined,'user')).status,403);
+assert.equal(db.raw.prepare("SELECT enabled FROM apps WHERE id='fitness-rosy'").get(),undefined);
+const snapshot=await (await change(undefined)).json();
+assert.equal(snapshot.apps.find(a=>a.id==='fitness-rosy').enabled,0);
+await assert.rejects(reserve(db,rosy,rosyInput),e=>e.code==='disabled_or_forbidden');
+assert.equal((await change({action:'person',id:person.id,label:'Persona test',enabled:true,limitUsdCents:null})).status,200);
+assert.equal((await change({action:'permission',app:'fitness-rosy',uid:rosy.uid,model:'gpt-6-luna',person:person.id,enabled:true})).status,200);
+await assert.rejects(reserve(db,rosy,rosyInput),e=>e.code==='disabled_or_forbidden');
+assert.equal((await change({action:'app',app:'fitness-rosy',enabled:true})).status,200);
+assert.equal((await (await change(undefined)).json()).apps.find(a=>a.id==='fitness-rosy').enabled,1);
+db.raw.exec("UPDATE settings SET enabled=1,budget_nusd=4000000000");
+let rosyCalls=0;
+const rosyWorker=createWorker({auth:async()=>rosy,fetcher:async(url,init)=>{
+ rosyCalls++;const body=JSON.parse(init.body);assert.match(body.instructions,/Non proporre restrizioni caloriche/);assert.equal(body.store,false);
+ return Response.json({status:'completed',usage:{input_tokens:100,output_tokens:50},output:[{type:'message',content:[{type:'output_text',text:'Prova'}]}]});
+}});
+const rosyResult=await rosyWorker.fetch(new Request('https://worker.invalid/v1/text',{method:'POST',headers:{Authorization:'Bearer rosy','Content-Type':'application/json'},body:JSON.stringify(data('test-rosy-00000001','fitness-rosy'))}),env);
+assert.equal(rosyResult.status,200);assert.equal(rosyCalls,1);
+assert.equal(db.raw.prepare("SELECT app,person FROM requests WHERE request_key='test-rosy-00000001'").get().person,person.id);
+console.log('PASS: existing DB migration disabled by default, project separation, explicit permissions, safe provider instructions and shared ledger.');

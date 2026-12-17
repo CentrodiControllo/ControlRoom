@@ -1,6 +1,6 @@
 const URL_CONFIG="https://controlroom-ai.pasquale-lmpsrl.workers.dev/v1/admin/config";
 const URL_TEST="https://controlroom-ai.pasquale-lmpsrl.workers.dev/v1/admin/test";
-const APP_NAMES={fitness:"Fitness Room",library:"Quality Library","problem-solving":"Problem Solving"};
+const APP_NAMES={fitness:"Fitness Room","fitness-rosy":"Fitness Rosy",library:"Quality Library","problem-solving":"Problem Solving"};
 const MODEL_NAMES={"gpt-6-luna":"GPT-6 Luna","gpt-6.1-terra":"GPT-6.1 Terra","gpt-6.2-sol":"GPT-6.2 Sol","gpt-6.3-astra":"GPT-6.3 Astra"};
 const $=id=>document.getElementById(id);
 const usd=n=>new Intl.NumberFormat("it-IT",{style:"currency",currency:"USD",maximumFractionDigits:2}).format(n/1e9);
@@ -164,3 +164,4 @@ export function initAiAdmin({getUser,onUsage}){
  });
  return {reset};
 }
+

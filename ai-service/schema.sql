@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS apps (
   id TEXT PRIMARY KEY,
   enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1))
 );
-INSERT OR IGNORE INTO apps(id) VALUES('fitness'),('library'),('problem-solving');
+INSERT OR IGNORE INTO apps(id) VALUES('fitness'),('fitness-rosy'),('library'),('problem-solving');
 CREATE TABLE IF NOT EXISTS permissions (
   project TEXT NOT NULL,
   uid TEXT NOT NULL,
@@ -78,3 +78,4 @@ WHEN NEW.actual_nusd > OLD.reserved_nusd
 BEGIN
   UPDATE settings SET enabled=0 WHERE id=1;
 END;
+
