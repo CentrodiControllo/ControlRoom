@@ -49,6 +49,14 @@ export function initAiAdmin({getUser,onUsage}){
   $("ai-admin-usd").value=moneyInput(d.settings.budget_nusd);
   $("ai-admin-enabled").checked=d.settings.enabled===1;
   $("ai-runtime-status").textContent=d.runtimeConfigured?"Servizio OpenAI configurato. L'interruttore abilita o blocca nuove richieste.":"OpenAI non ancora attiva: puoi impostare il budget, ma non abilitare l'invio.";
+  if(!d.runtimeConfigured&&d.runtimeStatus){
+   const parts=[];
+   if(!d.runtimeStatus.enabled)parts.push("AI_LIVE non attivo");
+   if(!d.runtimeStatus.keyPresent)parts.push("OPENAI_API_KEY non rilevata");
+   $("ai-runtime-status").textContent="OpenAI non ancora attiva: "+parts.join(" · ")+".";
+  }else if(!d.runtimeConfigured){
+   $("ai-runtime-status").textContent+=" Diagnostica dettagliata non ancora disponibile sul server.";
+  }
   $("ai-app-controls").replaceChildren();
   for(const a of d.apps){
    item($("ai-app-controls"),APP_NAMES[a.id]||a.id,a.enabled===1?"Abilitata":"Disabilitata",[[a.enabled===1?"Disabilita":"Abilita",()=>save({action:"app",app:a.id,enabled:a.enabled!==1})]]);
