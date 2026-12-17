@@ -116,3 +116,21 @@ for(const [flag,key,ready,enabled,present] of [
 }
 assert.equal(calls,1);
 console.log('PASS: text/boolean runtime switch, missing secret diagnostics, no key disclosure or provider calls.');
+
+const smoke=(id,who='admin')=>new Request('https://worker.invalid/v1/admin/test',{method:'POST',headers:{Authorization:'Bearer '+who,'Content-Type':'application/json'},body:JSON.stringify({requestId:id})});
+const smokeId='smoke-request-0001';
+assert.equal((await worker.fetch(smoke(smokeId,'user'),env)).status,403);
+assert.equal((await worker.fetch(smoke(smokeId),env)).status,403); // global off
+db.raw.exec('UPDATE settings SET enabled=1,budget_nusd=4000000000');
+assert.equal((await worker.fetch(smoke(smokeId),{...env,AI_LIVE:false})).status,503);
+assert.equal(calls,1);
+rr=await worker.fetch(smoke(smokeId),env);
+assert.equal(rr.status,200);assert.equal((await rr.json()).usage.costNusd,35000);
+const entry=db.raw.prepare("SELECT app,uid,person,model,status FROM requests WHERE request_key=?").get(smokeId);
+assert.equal(entry.app,'controlroom-test');assert.equal(entry.uid,'admin');assert.equal(entry.model,'gpt-6-luna');assert.equal(entry.status,'completed');
+assert.equal((await worker.fetch(smoke(smokeId),env)).status,409);
+db.raw.prepare('UPDATE people SET enabled=0 WHERE id=?').run(entry.person);
+assert.equal((await worker.fetch(smoke('smoke-request-0002'),env)).status,403);
+assert.equal(calls,2);
+assert.throws(()=>normalize({...data(),app:'controlroom-test'},u),e=>e.code==='app_forbidden');
+console.log('PASS: administrator smoke test, fixed app/account ledger, global and person block, duplicate and direct-app rejection; no real calls.');

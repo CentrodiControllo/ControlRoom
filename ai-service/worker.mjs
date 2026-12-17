@@ -149,8 +149,8 @@ async function configSnapshot(env){
   const rows=await db.batch([
     q(db,'SELECT enabled,budget_nusd,planned_eur_cents FROM settings WHERE id=1'),
     q(db,'SELECT id,label,enabled,monthly_limit_nusd FROM people ORDER BY label,id'),
-    q(db,'SELECT id,enabled FROM apps ORDER BY id'),
-    q(db,'SELECT project,uid,app,model,person,enabled FROM permissions ORDER BY person,app,model,uid')
+    q(db,"SELECT id,enabled FROM apps WHERE id<>'controlroom-test' ORDER BY id"),
+    q(db,"SELECT project,uid,app,model,person,enabled FROM permissions WHERE app<>'controlroom-test' ORDER BY person,app,model,uid")
   ]);
   if(!rows[0].results[0])throw error(503,'ledger_unavailable');
   return {settings:rows[0].results[0],people:rows[1].results,apps:rows[2].results,
@@ -201,6 +201,49 @@ async function configUpdate(env,body){
   }else throw error(400,'invalid_action');
   return configSnapshot(env);
 }
+async function executeText(env,identity,input,fetcher){
+  const id=await reserve(env.DB,identity,input);
+  try{
+    const result=await callOpenAI(env.OPENAI_API_KEY,input,fetcher);
+    const saved=await q(env.DB,`UPDATE requests SET actual_nusd=?,input_tokens=?,output_tokens=?,status='completed'
+      WHERE id=? AND status='reserved'`,result.cost,result.inputTokens,result.outputTokens,id).run();
+    if(saved.meta?.changes!==1)throw error(503,'ledger_unavailable');
+    return json({id,text:result.text,model:input.model,status:result.status,
+      usage:{inputTokens:result.inputTokens,outputTokens:result.outputTokens,costNusd:result.cost}});
+  }catch{
+    // Never retry an ambiguous provider call or release its reservation automatically.
+    try{await q(env.DB,"UPDATE requests SET status='uncertain' WHERE id=? AND status='reserved'",id).run();}catch{}
+    throw error(502,'request_uncertain');
+  }
+}
+// A deliberate, administrator-only, fixed-prompt smoke test. Never authorizes
+// any production app. The normal ledger and individual/global caps still apply.
+async function adminTest(env,identity,body,fetcher){
+  requireAdmin(identity,env);
+  if(!runtimeReady(env))throw error(503,'service_not_configured');
+  const input=normalize({app:'problem-solving',model:'gpt-6-luna',
+    requestId:body?.requestId,text:'Rispondi soltanto con: ControlRoom IA OK.'},identity);
+  input.app='controlroom-test';
+  const db=env.DB;
+  const settings=await q(db,'SELECT enabled,budget_nusd FROM settings WHERE id=1').first();
+  if(!settings?.enabled)throw error(403,'disabled_or_forbidden');
+  if(settings.budget_nusd<input.reserved)throw error(429,'budget_exhausted');
+  // Reuse a unique existing identity association, or create a stable
+  // administrator record; never change another account or re-enable a person.
+  const matches=(await q(db,'SELECT DISTINCT person FROM permissions WHERE project=? AND uid=?',identity.project,identity.uid).all()).results;
+  if(matches.length>1)throw error(409,'permission_conflict_or_missing_person');
+  let person=matches[0]?.person;
+  if(!person){
+    const digest=await crypto.subtle.digest('SHA-256',encoder.encode(identity.project+':'+identity.uid));
+    person='cr-admin-'+Buffer.from(digest).toString('hex').slice(0,40);
+    await q(db,'INSERT OR IGNORE INTO people(id,label,enabled,monthly_limit_nusd) VALUES(?,?,1,NULL)',person,'Amministratore ControlRoom').run();
+  }
+  await q(db,"INSERT OR IGNORE INTO apps(id,enabled) VALUES('controlroom-test',1)").run();
+  await q(db,"INSERT OR IGNORE INTO permissions(project,uid,app,model,person,enabled) VALUES(?,?,'controlroom-test','gpt-6-luna',?,1)",identity.project,identity.uid,person).run();
+  const binding=await q(db,"SELECT person FROM permissions WHERE project=? AND uid=? AND app='controlroom-test' AND model='gpt-6-luna'",identity.project,identity.uid).first();
+  if(binding?.person!==person)throw error(409,'permission_conflict_or_missing_person');
+  return executeText(env,identity,input,fetcher);
+}
 export function createWorker({auth=verifyFirebase,fetcher=fetch}={}){
   return {async fetch(request,env){
     try{
@@ -210,7 +253,7 @@ export function createWorker({auth=verifyFirebase,fetcher=fetch}={}){
       if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{
         'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, POST, OPTIONS',
         'Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});
-      if(!['/v1/text','/v1/admin/usage','/v1/admin/config'].includes(url.pathname))return json({error:'not_found'},404);
+      if(!['/v1/text','/v1/admin/usage','/v1/admin/config','/v1/admin/test'].includes(url.pathname))return json({error:'not_found'},404);
       const token=request.headers.get('Authorization')?.match(/^Bearer ([A-Za-z0-9_.-]+)$/)?.[1];
       if(!token)throw error(401,'invalid_token');
       const identity=await auth(token);
@@ -226,23 +269,16 @@ export function createWorker({auth=verifyFirebase,fetcher=fetch}={}){
         if(request.method==='POST')return json(await configUpdate(env,await readBody(request)));
         throw error(405,'method_not_allowed');
       }
+      if(url.pathname==='/v1/admin/test'){
+        requireAdmin(identity,env);
+        if(request.method!=='POST')throw error(405,'method_not_allowed');
+        return await adminTest(env,identity,await readBody(request),fetcher);
+      }
       if(url.pathname!=='/v1/text'||request.method!=='POST')throw error(405,'method_not_allowed');
       // Both an explicit deployment switch and database enablement are required.
       if(!runtimeReady(env))throw error(503,'service_not_configured');
       const input=normalize(await readBody(request),identity);
-      const id=await reserve(env.DB,identity,input);
-      try{
-        const result=await callOpenAI(env.OPENAI_API_KEY,input,fetcher);
-        const saved=await q(env.DB,`UPDATE requests SET actual_nusd=?,input_tokens=?,output_tokens=?,status='completed'
-          WHERE id=? AND status='reserved'`,result.cost,result.inputTokens,result.outputTokens,id).run();
-        if(saved.meta?.changes!==1)throw error(503,'ledger_unavailable');
-        return json({id,text:result.text,model:input.model,status:result.status,
-          usage:{inputTokens:result.inputTokens,outputTokens:result.outputTokens,costNusd:result.cost}});
-      }catch{
-        // Never retry an ambiguous provider call or release its reservation automatically.
-        try{await q(env.DB,"UPDATE requests SET status='uncertain' WHERE id=? AND status='reserved'",id).run();}catch{}
-        throw error(502,'request_uncertain');
-      }
+      return await executeText(env,identity,input,fetcher);
     }catch(e){return json({error:e.code||'service_unavailable'},e.status||503);}
   }};
 }
