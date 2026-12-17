@@ -99,3 +99,20 @@ rr=await change({action:'permission',app:'fitness',uid:'new-test-user',model:'gp
 cfg=await rr.json();assert.equal(cfg.permissions.find(p=>p.uid==='new-test-user').enabled,0);
 assert.equal(calls,1); // only the previous mocked text request, no admin provider calls
 console.log('PASS: administrator config, no-provider activation block, bounded budgets, person/app/model permissions, UID conflict, revocation, unauthorized writes denied.');
+
+// Verify both Cloudflare binding representations, without exposing keys.
+for(const [flag,key,ready,enabled,present] of [
+ ['true','test-key',true,true,true],[true,'test-key',true,true,true],
+ [false,'test-key',false,false,true],['false','test-key',false,false,true],
+ ['true',undefined,false,true,false],['true','  ',false,true,false],
+ [1,'test-key',false,false,true]
+]){
+ const r=await worker.fetch(adminReq(undefined),{...env,AI_LIVE:flag,OPENAI_API_KEY:key});
+ assert.equal(r.status,200);
+ const snapshot=await r.json();
+ assert.equal(snapshot.runtimeConfigured,ready);
+ assert.deepEqual(snapshot.runtimeStatus,{enabled,keyPresent:present});
+ assert.equal(JSON.stringify(snapshot).includes('test-key'),false);
+}
+assert.equal(calls,1);
+console.log('PASS: text/boolean runtime switch, missing secret diagnostics, no key disclosure or provider calls.');
