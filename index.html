@@ -30,6 +30,19 @@
 
     .app-tab--ai { --tab-color:#e1c98d; --tab-ink:#423013; }
     .due-layout:has(#ai-open:not([hidden])) .due-panel{min-block-size:370px}
+    /* Desktop: distribute all six tabs inside the panel's vertical bounds. */
+    @media(min-width:1240px){
+      .due-layout:has(#ai-open:not([hidden])):has(+ .dashboard:not([hidden])) .app-tabs{
+        inset-block:24px;
+        grid-auto-rows:minmax(0,1fr);
+        align-content:stretch;
+      }
+      .due-layout:has(#ai-open:not([hidden])):has(+ .dashboard:not([hidden])) .app-tab{
+        min-height:0;
+        padding-block:4px;
+        text-align:left;
+      }
+    }
     @media(max-width:1239px){.due-layout:has(#ai-open:not([hidden])){grid-template-rows:auto minmax(338px,auto)}}
     #ai-dialog{width:min(980px,calc(100% - 24px));max-width:980px;max-height:calc(100dvh - 24px);padding:clamp(14px,3vw,26px);border-radius:24px}
     #ai-dialog::backdrop{background:#102a2494;backdrop-filter:blur(6px)}
