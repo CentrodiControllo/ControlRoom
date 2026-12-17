@@ -1,5 +1,4 @@
 .dev.vars*
 .env*
-wrangler.jsonc
 .wrangler/
 node_modules/
