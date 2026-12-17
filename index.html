@@ -263,34 +263,38 @@
       <div><h2 id="ai-title">Gestione IA</h2><p id="ai-period">Periodo corrente</p></div>
       <button id="ai-close" type="button" autofocus>← ControlRoom</button>
     </div>
-    <p class="ai-state">Servizio non configurato</p>
-    <p class="ai-note">Il pannello è pronto. Il servizio IA centralizzato non è ancora collegato: non sono disponibili consumi reali, il budget non è attivo e nessuna richiesta a pagamento viene inviata da questa sezione.</p>
+    <p class="ai-state" id="ai-state" role="status">Connessione al servizio IA…</p>
+    <p class="ai-note" id="ai-note">Attendi il caricamento dei consumi.</p>
+    <div class="ai-head" style="align-items:center">
+      <label>Mese (UTC) <input type="month" id="ai-month" aria-label="Mese dei consumi"></label>
+      <button id="ai-refresh" type="button">Aggiorna</button>
+    </div>
     <div class="ai-kpis">
-      <div class="ai-tile"><span>Budget mensile previsto</span><strong>5,00 €</strong><small>Proposta iniziale · non attivo</small></div>
-      <div class="ai-tile"><span>Consumo totale</span><strong>—</strong><small>In attesa dei dati</small></div>
-      <div class="ai-tile"><span>Budget residuo</span><strong>—</strong><small>Non calcolabile</small></div>
-      <div class="ai-tile"><span>Richieste IA</span><strong>—</strong><small>In attesa dei dati</small></div>
+      <div class="ai-tile"><span>Budget mensile previsto</span><strong id="ai-planned">—</strong><small id="ai-budget-caption">Limite da configurare</small></div>
+      <div class="ai-tile"><span>Consumo totale stimato</span><strong id="ai-spent">—</strong><small id="ai-pending">In attesa dei dati</small></div>
+      <div class="ai-tile"><span>Budget residuo</span><strong id="ai-remaining">—</strong><small id="ai-remaining-caption">In attesa dei dati</small></div>
+      <div class="ai-tile"><span>Richieste IA</span><strong id="ai-requests">—</strong><small id="ai-tokens">In attesa dei dati</small></div>
     </div>
     <section class="ai-block ai-budget" aria-labelledby="ai-budget-title">
       <h3 id="ai-budget-title">Utilizzo del budget</h3>
-      <div class="ai-meter" aria-hidden="true"></div>
-      <p>Percentuale non disponibile · limite di spesa da configurare</p>
+      <div class="ai-meter" aria-hidden="true"><div id="ai-meter-fill" style="height:100%;width:0;border-radius:inherit;background:var(--accent)"></div></div>
+      <p id="ai-meter-text">Percentuale non disponibile · limite di spesa da configurare</p>
     </section>
     <div class="ai-grid">
       <section class="ai-block" aria-labelledby="ai-users-title">
         <h3 id="ai-users-title">Consumi per utente</h3>
-        <div class="ai-table-wrap"><table class="ai-table"><thead><tr><th scope="col">Utente</th><th scope="col">Richieste</th><th scope="col">Costo</th></tr></thead><tbody><tr><td colspan="3" style="text-align:left">Nessun utente IA configurato</td></tr></tbody></table></div>
-        <p class="ai-empty">Gli utenti e i relativi costi appariranno dopo il collegamento al servizio protetto.</p>
+        <div class="ai-table-wrap"><table class="ai-table"><thead><tr><th scope="col">Utente</th><th scope="col">Richieste</th><th scope="col">Costo</th></tr></thead><tbody id="ai-users-body"><tr><td colspan="3" style="text-align:left">In attesa dei dati</td></tr></tbody></table></div>
+        <p class="ai-empty">Sono riportati gli utenti con richieste registrate nel periodo selezionato.</p>
       </section>
       <section class="ai-block" aria-labelledby="ai-apps-title">
         <h3 id="ai-apps-title">Consumi per applicazione</h3>
-        <div class="ai-table-wrap"><table class="ai-table"><thead><tr><th scope="col">Applicazione</th><th scope="col">Richieste</th><th scope="col">Costo</th></tr></thead><tbody><tr><td>Fitness Room</td><td>—</td><td>—</td></tr><tr><td>Quality Library</td><td>—</td><td>—</td></tr><tr><td>Problem Solving</td><td>—</td><td>—</td></tr></tbody></table></div>
+        <div class="ai-table-wrap"><table class="ai-table"><thead><tr><th scope="col">Applicazione</th><th scope="col">Richieste</th><th scope="col">Costo</th></tr></thead><tbody id="ai-apps-body"><tr><td colspan="3" style="text-align:left">In attesa dei dati</td></tr></tbody></table></div>
       </section>
       <section class="ai-block ai-detail" aria-labelledby="ai-models-title">
         <h3 id="ai-models-title">Consumi per modello</h3>
-        <div class="ai-table-wrap"><table class="ai-table"><thead><tr><th scope="col">Modello</th><th scope="col">Richieste</th><th scope="col">Token input</th><th scope="col">Token output</th><th scope="col">Costo</th></tr></thead><tbody><tr><td colspan="5" style="text-align:left">Nessun modello collegato</td></tr></tbody></table></div>
+        <div class="ai-table-wrap"><table class="ai-table"><thead><tr><th scope="col">Modello</th><th scope="col">Richieste</th><th scope="col">Token input</th><th scope="col">Token output</th><th scope="col">Costo</th></tr></thead><tbody id="ai-models-body"><tr><td colspan="5" style="text-align:left">In attesa dei dati</td></tr></tbody></table></div>
       </section>
-      <section class="ai-block ai-detail" aria-labelledby="ai-history-title"><h3 id="ai-history-title">Storico consumi</h3><p class="ai-empty">Non ci sono ancora dati da visualizzare. Il grafico sarà disponibile quando il servizio inizierà a registrare i consumi.</p></section>
+      <section class="ai-block ai-detail" aria-labelledby="ai-history-title"><h3 id="ai-history-title">Storico consumi</h3><div class="ai-table-wrap"><table class="ai-table"><thead><tr><th scope="col">Giorno UTC</th><th scope="col">Richieste</th><th scope="col">Costo stimato</th></tr></thead><tbody id="ai-days-body"><tr><td colspan="3" style="text-align:left">In attesa dei dati</td></tr></tbody></table></div></section>
     </div>
   </dialog>
   <dialog id="appearance-dialog" aria-labelledby="appearance-heading">
@@ -404,7 +408,7 @@
         clearTimeout(timer);
         showFailure("Firebase non è raggiungibile. Controlla la connessione e premi Riprova.");
       });
-      import("./controlroom.js?v=17").catch(() => {
+      import("./controlroom.js?v=18").catch(() => {
         clearTimeout(timer);
         showFailure("ControlRoom non si è caricata correttamente. Premi Riprova.");
       });
