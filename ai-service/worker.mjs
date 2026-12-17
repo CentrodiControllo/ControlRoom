@@ -137,7 +137,10 @@ async function summarize(db,month){
 function requireAdmin(identity,env){
   if(!env.ADMIN_UID_CONFIG||identity.project!==ADMIN_PROJECT||identity.uid!==env.ADMIN_UID_CONFIG)throw error(403,'admin_only');
 }
-const runtimeReady=env=>env.AI_LIVE==='true'&&Boolean(env.OPENAI_API_KEY);
+// Cloudflare can supply a text or a JSON boolean binding. Accept only explicit true.
+const runtimeEnabled=env=>env.AI_LIVE==='true'||env.AI_LIVE===true;
+const keyPresent=env=>typeof env.OPENAI_API_KEY==='string'&&env.OPENAI_API_KEY.trim().length>0;
+const runtimeReady=env=>runtimeEnabled(env)&&keyPresent(env);
 const boolFlag=v=>{if(typeof v!=='boolean')throw error(400,'invalid_enabled');return v?1:0;};
 const cents=v=>{if(!safeInt(v)||v>100000)throw error(400,'invalid_budget');return v;};
 const nanoFromCents=v=>cents(v)*10000000;
@@ -151,7 +154,8 @@ async function configSnapshot(env){
   ]);
   if(!rows[0].results[0])throw error(503,'ledger_unavailable');
   return {settings:rows[0].results[0],people:rows[1].results,apps:rows[2].results,
-    permissions:rows[3].results,models:Object.keys(MODELS),runtimeConfigured:runtimeReady(env)};
+    permissions:rows[3].results,models:Object.keys(MODELS),runtimeConfigured:runtimeReady(env),
+    runtimeStatus:{enabled:runtimeEnabled(env),keyPresent:keyPresent(env)}};
 }
 async function configUpdate(env,body){
   if(!body||typeof body!=='object'||Array.isArray(body))throw error(400,'invalid_config');
@@ -224,7 +228,7 @@ export function createWorker({auth=verifyFirebase,fetcher=fetch}={}){
       }
       if(url.pathname!=='/v1/text'||request.method!=='POST')throw error(405,'method_not_allowed');
       // Both an explicit deployment switch and database enablement are required.
-      if(env.AI_LIVE!=='true'||!env.OPENAI_API_KEY)throw error(503,'service_not_configured');
+      if(!runtimeReady(env))throw error(503,'service_not_configured');
       const input=normalize(await readBody(request),identity);
       const id=await reserve(env.DB,identity,input);
       try{
