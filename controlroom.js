@@ -1,4 +1,4 @@
-import {initAiAdmin} from "./ai-admin.js?v=1";
+import {initAiAdmin} from "./ai-admin.js?v=2";
 
 const $ = id => document.getElementById(id);
 const statusNames = {todo:"Da fare", doing:"In corso", test:"In test", done:"Fatto"};
