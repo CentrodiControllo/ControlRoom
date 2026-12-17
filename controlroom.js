@@ -1,4 +1,4 @@
-import {initAiAdmin} from "./ai-admin.js?v=2";
+import {initAiAdmin} from "./ai-admin.js?v=3";
 
 const $ = id => document.getElementById(id);
 const statusNames = {todo:"Da fare", doing:"In corso", test:"In test", done:"Fatto"};
@@ -490,7 +490,7 @@ function initGlass() {
 
 // The panel is informational until an authenticated backend is configured.
 const AI_URL="https://controlroom-ai.pasquale-lmpsrl.workers.dev/v1/admin/usage";
-const AI_APPS={fitness:"Fitness Room",library:"Quality Library","problem-solving":"Problem Solving"};
+const AI_APPS={"controlroom-test":"ControlRoom · Collaudo",fitness:"Fitness Room",library:"Quality Library","problem-solving":"Problem Solving"};
 const aiMonthNow=()=>new Date().toISOString().slice(0,7);
 let aiUser=null,aiGeneration=0,aiAbort=null;
 const aiNumber=n=>Number.isSafeInteger(n)&&n>=0;
