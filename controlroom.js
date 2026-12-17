@@ -1,3 +1,4 @@
+import {initAiAdmin} from "./ai-admin.js?v=1";
 
 const $ = id => document.getElementById(id);
 const statusNames = {todo:"Da fare", doing:"In corso", test:"In test", done:"Fatto"};
@@ -538,7 +539,7 @@ function aiRender(data,month){
   const percent=current&&s.budget_nusd?used/s.budget_nusd*100:null;
   $("ai-meter-fill").style.width=percent===null?"0%":Math.min(100,percent)+"%";
   $("ai-meter-fill").style.background=percent>=100?"#c54747":percent>=80?"#c38430":percent>=60?"#ba9b2e":"var(--accent)";
-  $("ai-meter-text").textContent=percent===null?"Percentuale non disponibile":percent.toLocaleString("it-IT",{maximumFractionDigits:1})+"% del limite USD, incluse le riserve";
+  $("ai-meter-text").textContent=percent===null?"Percentuale non disponibile":percent.toLocaleString("it-IT",{maximumFractionDigits:1})+"% del limite USD, incluse le riserve · "+(percent>=100?"Limite raggiunto":percent>=80?"Budget quasi esaurito":percent>=60?"Attenzione":"Regolare");
   const short=(name,x)=>[name,aiCount(x.requests),aiUsd(x.spent_nusd)];
   aiRows("ai-users-body",data.users.map(x=>short(x.label||x.id,x)),"Nessun consumo registrato",3);
   const apps=Object.entries(AI_APPS).map(([id,name])=>{
@@ -573,6 +574,7 @@ async function loadAiUsage(){
   }finally{clearTimeout(timeout);if(generation===aiGeneration){$("ai-refresh").disabled=false;aiAbort=null;}}
 }
 function setAiAccess(allowed,user=null){
+  aiAdmin.reset();
   aiGeneration++;aiAbort?.abort();aiAbort=null;aiUser=allowed?user:null;
   $("ai-open").hidden=!allowed;$("ai-refresh").disabled=false;
   if(!allowed&&$("ai-dialog").open)$("ai-dialog").close();
@@ -582,7 +584,7 @@ function initAiPanel(){
   const button=$("ai-open"),modal=$("ai-dialog");
   button.addEventListener("click",()=>{
     if(button.hidden||modal.open)return;
-    $("ai-month").max=aiMonthNow();$("ai-month").value=aiMonthNow();
+    aiAdmin.reset();$("ai-month").max=aiMonthNow();$("ai-month").value=aiMonthNow();
     modal.showModal();
     if(aiUser)loadAiUsage();
     else {$("ai-state").textContent="Anteprima";$("ai-note").textContent="Nessun collegamento durante l'anteprima.";aiClear("Non disponibile");}
@@ -590,8 +592,9 @@ function initAiPanel(){
   $("ai-close").addEventListener("click",()=>modal.close());
   $("ai-refresh").addEventListener("click",loadAiUsage);
   $("ai-month").addEventListener("change",loadAiUsage);
-  modal.addEventListener("close",()=>{aiGeneration++;aiAbort?.abort();aiAbort=null;$("ai-refresh").disabled=false;aiClear("Dato non disponibile");});
+  modal.addEventListener("close",()=>{aiAdmin.reset();aiGeneration++;aiAbort?.abort();aiAbort=null;$("ai-refresh").disabled=false;aiClear("Dato non disponibile");});
 }
+const aiAdmin=initAiAdmin({getUser:()=>aiUser,onUsage:loadAiUsage});
 initAiPanel();
 initAppearance();
 initGlass();
