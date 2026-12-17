@@ -51,7 +51,7 @@ const worker=createWorker({auth:async key=>key==='admin'?{project:'centrodicontr
  const body=JSON.parse(init.body);assert.equal(body.store,false);assert.equal(body.max_output_tokens,1200);assert.deepEqual(body.tools,[]);
  return Response.json({status:'completed',usage:{input_tokens:100,output_tokens:50},output:[{type:'message',content:[{type:'output_text',text:'Test'}]}]})
 }});
-const env={DB:db,ADMIN_UID:'admin',AI_LIVE:'false',OPENAI_API_KEY:'fake-only-in-test'};
+const env={DB:db,ADMIN_UID_CONFIG:'admin',AI_LIVE:'false',OPENAI_API_KEY:'fake-only-in-test'};
 const post=(id)=>new Request('https://worker.invalid/v1/text',{method:'POST',headers:{Authorization:'Bearer user','Content-Type':'application/json'},body:JSON.stringify(data(id))});
 assert.equal((await worker.fetch(post('test-request-0004'),env)).status,503);assert.equal(calls,0);
 env.AI_LIVE='true';
@@ -59,6 +59,8 @@ let response=await worker.fetch(post('test-request-0004'),env);assert.equal(resp
 response=await worker.fetch(post('test-request-0004'),env);assert.equal(response.status,409);assert.equal(calls,1);
 const stats=(auth)=>new Request('https://worker.invalid/v1/admin/usage',{headers:{Authorization:'Bearer '+auth}});
 assert.equal((await worker.fetch(stats('user'),env)).status,403);
+assert.equal((await worker.fetch(stats('admin'),{...env,ADMIN_UID_CONFIG:undefined})).status,403);
+assert.equal((await worker.fetch(stats('admin'),{...env,ADMIN_UID_CONFIG:'other'})).status,403);
 response=await worker.fetch(stats('admin'),env);assert.equal(response.status,200);assert.equal((await response.json()).total.spent_nusd,36000);
 const broken=createWorker({auth:async()=>u,fetcher:async()=>{throw Error('timeout')}});
 response=await broken.fetch(post('test-request-0005'),env);assert.equal(response.status,502);

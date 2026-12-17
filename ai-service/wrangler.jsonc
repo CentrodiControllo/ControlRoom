@@ -4,7 +4,8 @@
   "compatibility_date": "2026-12-17",
   "workers_dev": true,
   "vars": {
-    "AI_LIVE": "false"
+    "AI_LIVE": "false",
+    "ADMIN_UID_CONFIG": "GnC0aNRUGIMyZDkoQ9lQtW0nQPh1"
   },
   "d1_databases": [
     {
