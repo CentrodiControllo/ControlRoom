@@ -160,6 +160,8 @@ dialog::backdrop{background:#102a2480}
   inset-block-start: 54px;
   inset-inline-start: calc(var(--tab-overlap) - var(--tab-width));
   display: grid;
+  align-items: stretch;
+  grid-auto-rows: minmax(0, 1fr);
   gap: 7px;
   width: var(--tab-width);
 }
