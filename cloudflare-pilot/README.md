@@ -42,3 +42,10 @@ Da PC, entrare in Cloudflare Dashboard con l'account abituale. Aprire **Compute 
 Dopo il deploy del pilot: verificare su URL di prova la grafica su PC e telefono, la navigazione interna, le risposte 404 per file backend e gli header reali. Il pilot non è una versione funzionale né una protezione commerciale già attiva. Le migrazioni reali, i backup indipendenti, i test di accesso e la privatizzazione dei repository restano da fare.
 
 **Spesa aggiuntiva sostenuta in questa fase:** 0 €.
+
+## Registro di avanzamento — 26/12/2026
+
+- Creato il Worker separato `controlroom-pilot` dall'esempio Hello World, senza Cloudflare Access per questa sola dimostrazione pubblica con dati fittizi. Il pannello mostra la pubblicazione Dashboard Template delle 12:29 UTC (13:29 italiane).
+- Collegato il repository `CentrodiControllo/ControlRoom` al Worker di prova; l'amministratore conferma di aver impostato quale Production branch esclusivamente `test/migrazione-cloudflare-20261223`. Build command `node cloudflare-pilot/build.mjs`, deploy command `npx wrangler deploy --config cloudflare-pilot/wrangler.jsonc`, root `/`, preview build disabilitate; nessun segreto del servizio IA richiesto. Configurazione Cloudflare riferita dall'amministratore; da verificare nei log della build.
+- Questo commit di sola documentazione, autorizzato dall'amministratore, serve a innescare la build del ramo di prova. Il risultato del deploy non è ancora verificato. Non cambia il codice del pilot, il branch principale, la visibilità del repository, il Worker IA o i servizi Firebase/OpenAI.
+- Passo successivo: verificare esito della build e versione pubblicata. Effettuare i controlli funzionali della demo, header e percorsi esclusi prima di pianificare una migrazione reale. Nessuna attivazione di piani a pagamento richiesta.
